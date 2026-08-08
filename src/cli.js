@@ -9,6 +9,16 @@ import { capabilityLabels, terminalCapabilities } from "./capabilities.js";
 import { applyGhostty, detectGhostty, ghosttyIcon, installGhosttyThemes, publishedGhosttyThemes, readState, reloadGhostty, resolvePaths, uninstallGhostty, uninstallGhosttyThemes, validateGhosttyConfig } from "./ghostty.js";
 import { getProfile, profiles } from "./profiles.js";
 import { installForTerminal, installTargets, installers, isExclusive, syncInstalledTerminals, uninstallFromTerminal } from "./terminals.js";
+import {
+  DEFAULT_BLOCKS,
+  GREETING_BLOCKS,
+  GREETING_BLOCK_NAMES,
+  installGreeting,
+  readGreetingConfig,
+  renderGreeting,
+  resolveBlocks,
+  uninstallGreeting,
+} from "./greeting.js";
 import { openDashboard } from "./dashboard.js";
 import { checkUpdates, refreshCommand, runUpgrade } from "./updates.js";
 import { createPalette, detectDepth } from "./ui/ansi.js";
@@ -50,6 +60,7 @@ Usage:
   termdeck install <theme> --target ghostty|iterm2|kitty|alacritty [--profile NAME]
   termdeck install --all --target ghostty|iterm2
   termdeck sync
+  termdeck greeting [install|uninstall] [--blocks a,b,c]
   termdeck update [--yes]
   termdeck version
   termdeck doctor
@@ -60,6 +71,7 @@ Examples:
   termdeck apply resonant-rover --profile cozy --font "JetBrainsMono Nerd Font"
   termdeck apply ember-forge --icon        # paint the macOS dock icon to match
   termdeck sync                            # bring every terminal you installed into up to date
+  termdeck greeting                        # see what a new terminal would show, and pick its blocks
   termdeck install --all --target ghostty   # the whole catalog in Ghostty's own theme list
   termdeck export nordic-aurora --target kitty --profile glass`);
 }
@@ -423,6 +435,58 @@ export async function run(argv) {
         break;
       }
       console.log(`\n${c.dim}Every terminal Termdeck has written into now carries the current output. Windows already open keep the size they were given; new ones take the profile's.${c.reset}`);
+      break;
+    }
+    case "greeting": {
+      const action = positional[0] || "preview";
+      const requested = optionValue(options, "blocks", null);
+      const asked = requested ? requested.split(",").map((name) => name.trim()).filter(Boolean) : null;
+      const installed = readGreetingConfig();
+      const blocks = resolveBlocks(asked || installed?.blocks || DEFAULT_BLOCKS);
+
+      if (action === "uninstall") {
+        const taken = uninstallGreeting();
+        if (taken.removed.length === 0 && !taken.profile) {
+          console.log("Termdeck has no greeting installed.");
+          break;
+        }
+        for (const file of taken.removed) console.log(`${c.green}✓${c.reset} Removed ${c.dim}${file}${c.reset}`);
+        if (taken.profile) {
+          console.log(`${c.green}✓${c.reset} Removed the managed block from ${c.dim}${taken.profile.file}${c.reset}`);
+          if (taken.profile.backupFile) console.log(`${c.dim}Backup: ${taken.profile.backupFile}${c.reset}`);
+        }
+        console.log(`${c.dim}Open a new terminal to see it gone.${c.reset}`);
+        break;
+      }
+
+      if (action !== "preview" && action !== "install") {
+        throw new Error(`Unknown greeting action "${action}". Use "termdeck greeting", "termdeck greeting install", or "termdeck greeting uninstall".`);
+      }
+
+      // The preview runs the very script a shell would source, so what is printed
+      // here is what will appear — not a drawing of it.
+      process.stdout.write(renderGreeting({ blocks }));
+
+      if (action === "install") {
+        const result = installGreeting({ blocks });
+        console.log(`${c.green}✓${c.reset} Greeting installed for ${c.bold}${result.shell}${c.reset} with ${c.bold}${result.blocks.length}${c.reset} ${result.blocks.length === 1 ? "block" : "blocks"}: ${c.dim}${result.blocks.join(", ")}${c.reset}`);
+        console.log(`${c.dim}${result.script}${c.reset}`);
+        console.log(`${c.green}✓${c.reset} Added the managed block to ${c.dim}${result.profile}${c.reset}`);
+        if (result.backupFile) console.log(`${c.dim}Backup: ${result.backupFile}${c.reset}`);
+        console.log(`\nOpen a new terminal to see it. ${c.dim}It reads the theme's ANSI colours, so it follows whichever theme is active without being regenerated.${c.reset}`);
+        console.log(`${c.dim}Take it back with: termdeck greeting uninstall${c.reset}`);
+        break;
+      }
+
+      console.log(`${c.bold}Blocks${c.reset} ${c.dim}· pick the ones you want${c.reset}`);
+      for (const name of GREETING_BLOCK_NAMES) {
+        const chosen = blocks.includes(name);
+        const mark = chosen ? `${c.green}✓${c.reset}` : `${c.dim}·${c.reset}`;
+        console.log(`  ${mark} ${c.bold}${name.padEnd(8)}${c.reset} ${GREETING_BLOCKS[name].label}`);
+        console.log(`    ${c.dim}${GREETING_BLOCKS[name].detail}${c.reset}`);
+      }
+      console.log(`\n${c.dim}Preview another set: ${c.reset}termdeck greeting --blocks mark,palette,git`);
+      console.log(`${c.dim}Install what you see: ${c.reset}termdeck greeting install --blocks ${blocks.join(",")}`);
       break;
     }
     case "update": await update(options); break;    case "version":

@@ -252,6 +252,35 @@ import = ["~/.config/alacritty/termdeck.toml"]
 
 Alacritty loads the importing file last, so anything you set in your own `alacritty.toml` still wins over the imported theme.
 
+## The startup greeting
+
+A terminal that opens on an empty prompt shows none of the theme you chose. `termdeck greeting` fills that first screen, and you pick what goes in it:
+
+```sh
+termdeck greeting                                   # see it, and the blocks available
+termdeck greeting --blocks mark,palette,git         # try a different set
+termdeck greeting install --blocks mark,palette,system,clock
+termdeck greeting uninstall
+```
+
+| Block | Shows | Costs |
+| --- | --- | --- |
+| `mark` | The Termdeck mark in the theme's accent | nothing |
+| `palette` | All sixteen colours as a strip | nothing |
+| `system` | User, host, kernel, uptime | three forks |
+| `git` | Branch and whether it is dirty, inside a repository | one `git` call |
+| `clock` | A greeting that changes with the hour, and the date | one fork |
+
+`git` is the one block left out of the default set, because it runs `git` in every directory you open a shell in.
+
+**It is one greeting, not one per theme.** Everything is painted in ANSI colour indices rather than hex, and indices 0-15 are exactly what a theme repaints — so the greeting wears whichever theme is active, in whichever terminal, and switching theme regenerates nothing. A test asserts that no hex colour and no truecolour escape ever reaches the generated script.
+
+**It is generated shell, not a `termdeck` call.** Measured on the machine it was written for, starting Node costs 147 ms and sourcing a shell script costs 0.82 ms — and this runs on every window, tab, and split. Termdeck writes `~/.config/termdeck/greeting.sh` and adds one guarded line to your `.zshrc` or `.bashrc`, inside a marked block with a backup taken first. The line tests for the file first, so a dotfile carried to a machine without Termdeck does nothing there instead of failing on every new shell. fish is refused by name rather than handed POSIX it cannot run.
+
+The script prints only when stdout is a terminal and the shell is interactive, so `ssh host command`, cron, and scp are untouched. Its body is a subshell, so it leaves no variable behind. And it returns zero when it prints nothing — a short-circuited `&&` left its own failure as the exit status, which made a new shell start with `$?` set to `1` and prompts that report the last status show an error that never happened.
+
+`termdeck greeting` prints the greeting by running the very script your shell will run, so the preview cannot promise something a new terminal will not show.
+
 ## Safe by design
 
 Termdeck does not replace your Ghostty configuration.
