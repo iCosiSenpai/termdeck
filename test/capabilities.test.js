@@ -10,5 +10,5 @@ test("every export target declares an honest capability contract", () => {
   assert.equal(terminalCapabilities.kitty.wallpaper, true);
   assert.equal(terminalCapabilities.ghostty.decorations, true);
   assert.equal(terminalCapabilities.iterm2.decorations, false);
-  assert.equal(terminalCapabilities.warp.blur, false);
+  assert.equal(terminalCapabilities.iterm2.padding, false);
 });

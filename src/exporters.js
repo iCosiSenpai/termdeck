@@ -31,7 +31,7 @@ export function exportTheme(theme, target, options = {}) {
 }
 
 export function extensionFor(target) {
-  return { ghostty: "conf", kitty: "conf", iterm2: "json", warp: "yaml", alacritty: "toml" }[target];
+  return { ghostty: "conf", kitty: "conf", iterm2: "json", alacritty: "toml" }[target];
 }
 
 export function ghostty(theme, options = {}) {
@@ -217,29 +217,8 @@ export function iterm2(theme, options = {}) {
 
 
 
-export function warp(theme, options = {}) {
-  const config = settings(options);
-  const colorRows = (colors) => colors.map((color, index) => `    ${names[index]}: '${color}'`).join("\n");
-  return `# ${theme.name} v${theme.version} — Termdeck Visual Profile
-name: 'Termdeck — ${theme.name}'
-accent: '${theme.cursor}'
-cursor: '${theme.cursor}'
-background: '${theme.background}'
-foreground: '${theme.foreground}'
-details: darker
-background_image:
-  path: '${path.basename(config.wallpaperPath)}'
-  opacity: ${Math.round(Number(theme.wallpaperOpacity || 0.18) * 100)}
-terminal_colors:
-  normal:
-${colorRows(theme.palette.slice(0, 8))}
-  bright:
-${colorRows(theme.palette.slice(8))}
-`;
-}
-
 export function defaultOutput(theme, target, cwd = process.cwd()) {
   return path.join(cwd, "dist", target, `${theme.slug}.${extensionFor(target)}`);
 }
 
-const exporters = { ghostty, kitty, iterm2, warp, alacritty };
+const exporters = { ghostty, kitty, iterm2, alacritty };

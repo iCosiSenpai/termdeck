@@ -20,8 +20,7 @@
     "themes",
     "iterm2",
     "kitty",
-    "alacritty",
-    "warp"
+    "alacritty"
   ],
   "author": "Alessio Cosi",
   "license": "MIT",

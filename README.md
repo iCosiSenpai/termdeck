@@ -177,23 +177,21 @@ The block is checked in isolation on purpose. Validating the merged file would f
 
 ## One deck, many terminals
 
-Termdeck configures **five terminals, all of them automatically**. The selected Cozy, Focus, Glass, or Presentation profile travels with the palette instead of being flattened into colors.
+Termdeck configures **four terminals, all of them automatically**. The selected Cozy, Focus, Glass, or Presentation profile travels with the palette instead of being flattened into colors.
 
 | Terminal | Level | Art | Opacity / blur | Cursor | Chrome / layout | Panes | Package |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | --- |
 | **Ghostty** | Full Experience | ✓ | ✓ | ✓ | ✓ | ✓ | `.conf` |
 | **Kitty** | Full Experience | ✓ | ✓ | ✓ | ✓ | ✓ | `.conf` |
 | **iTerm2** | Visual Profile | ✓ | ✓ | ✓ | — | Global¹ | Dynamic Profile `.json` |
-| **Warp** | Visual Profile | ✓ | Global² | ✓ | Global² | Global² | `.yaml` + `.jpg` |
-| **Alacritty** | Native Styling | —³ | ✓ | ✓ | ✓ | —³ | `.toml` |
+| **Alacritty** | Native Styling | —² | ✓ | ✓ | ✓ | —² | `.toml` |
 
 1. iTerm2 split dimming and margins are application-wide preferences. Termdeck deliberately leaves those user-owned while its [Dynamic Profile](https://iterm2.com/documentation-dynamic-profiles.html) carries the wallpaper, blend, transparency, blur, cursor, and colors.
-2. Warp theme YAML natively carries colors, cursor, and [JPEG background art](https://docs.warp.dev/terminal/appearance/custom-themes). Window opacity, blur, and pane dimming remain global Warp settings rather than theme fields.
-3. The complete [Alacritty configuration reference](https://alacritty.org/config-alacritty.html) provides opacity, macOS blur, padding, decorations, and cursor settings but no background-image or native pane system. Termdeck does not fake either feature.
+2. The complete [Alacritty configuration reference](https://alacritty.org/config-alacritty.html) provides opacity, macOS blur, padding, decorations, and cursor settings but no background-image or native pane system. Termdeck does not fake either feature.
 
 Kitty receives image layout, tint, opacity, macOS blur, padding, decorations, cursor, and inactive-window styling ([Kitty configuration](https://sw.kovidgoyal.net/kitty/conf/)).
 
-Apple Terminal and WezTerm were dropped in 0.6.0. Apple Terminal required hand-built `NSKeyedArchiver` plists and a write into another application's preference domain to install. WezTerm is configured in Lua, by hand, by people who want a module to `require` rather than a file left in a directory — serving that well is a different feature, not this one.
+Apple Terminal and WezTerm were dropped in 0.6.0, Warp in 0.7.0. Apple Terminal required hand-built `NSKeyedArchiver` plists and a write into another application's preference domain to install. WezTerm is configured in Lua, by hand, by people who want a module to `require` rather than a file left in a directory — serving that well is a different feature, not this one. Warp's theme schema reaches colours, cursor, and background art and stops there: opacity, blur, padding, and pane dimming are global application settings a theme cannot touch, so a Termdeck profile arrived at Warp with two of its five surfaces intact.
 
 ### Export packages
 
@@ -201,12 +199,12 @@ The Control Center exports every package with <kbd>X</kbd>. A single target can 
 
 ```sh
 termdeck export nordic-aurora --target kitty --profile cozy
-termdeck export resonant-rover --target warp --profile presentation
+termdeck export resonant-rover --target kitty --profile presentation
 termdeck export chrome-moon --target iterm2 --profile glass
 termdeck capabilities
 ```
 
-Every export places its wallpaper in an `assets/` directory beside the generated configuration and writes an absolute path, so the file works from wherever you install it. `termdeck install` places it differently, under `~/.config/termdeck/installs/<terminal>/`, because a directory a terminal watches for configuration is no place for an image: iTerm2 reads every entry in `DynamicProfiles/` as a Dynamic Profile, a subdirectory included. Warp is the exception at both ends, keeping its artwork beside the theme because it resolves `background_image.path` relative to its themes directory. Warp artwork is converted to JPEG, the format its documented theme schema uses for `background_image`; that conversion uses macOS `sips`, so exporting the Warp package requires macOS. `termdeck capabilities` prints the contract directly from the same capability registry used by the exporters.
+Every export places its wallpaper in an `assets/` directory beside the generated configuration and writes an absolute path, so the file works from wherever you install it. `termdeck install` places it differently, under `~/.config/termdeck/installs/<terminal>/`, because a directory a terminal watches for configuration is no place for an image: iTerm2 reads every entry in `DynamicProfiles/` as a Dynamic Profile, a subdirectory included. `termdeck capabilities` prints the contract directly from the same capability registry used by the exporters.
 
 ### Installing a package
 
@@ -214,10 +212,9 @@ Every export places its wallpaper in an `assets/` directory beside the generated
 
 ```sh
 termdeck install tokyo-midnight --target iterm2 --profile glass
-termdeck install nordic-aurora --target warp
 termdeck install ember-forge --target kitty
 termdeck install carbon-mono --target alacritty
-termdeck install --all --target warp        # every theme, for a terminal with a picker
+termdeck install --all --target iterm2      # every theme, for a terminal with a picker
 termdeck uninstall --target kitty
 ```
 
@@ -225,15 +222,14 @@ One verb, two halves: **install** makes a theme available to a terminal, **apply
 
 Termdeck keeps a receipt of every file it wrote, at `~/.config/termdeck/installs.json`, so uninstalling removes exactly those and never guesses from a naming convention. Where a terminal needs a line adding to a configuration file you own — Kitty's `include` — it goes inside a marked block with a timestamped backup taken first, exactly as the Ghostty integration works. If you had no such file and Termdeck wrote it for you, uninstalling removes it rather than leaving it behind empty, and no backup is taken of a file whose only contents are Termdeck's own block. A terminal that is not installed is reported rather than having a configuration directory created for it.
 
-What a terminal cannot represent is said when you install, not only in the table below. Alacritty has no background image, so a theme installed there is colours, padding and cursor; asking it for translucency with no artwork behind it shows your desktop, which `--profile focus` avoids. And for iTerm2 and Warp, installing a theme is not choosing it: the picker is still yours to open. Warp discovers a themes directory it has never seen only after a minute or a restart.
+What a terminal cannot represent is said when you install, not only in the table below. Alacritty has no background image, so a theme installed there is colours, padding and cursor; asking it for translucency with no artwork behind it shows your desktop, which `--profile focus` avoids. And for iTerm2, installing a theme is not choosing it: the profile list is still yours to open.
 
-Kitty and Alacritty are each pointed at one theme file, so installing a second theme replaces the first and takes its files with it. iTerm2 and Warp have theme pickers, so installs accumulate there and you choose among them.
+Kitty and Alacritty are each pointed at one theme file, so installing a second theme replaces the first and takes its files with it. iTerm2 reads a whole directory of Dynamic Profiles, so installs accumulate there and you choose among them.
 
 | Terminal | How a theme gets there | What Termdeck adds to a file you own |
 | --- | --- | --- |
 | **Ghostty** | `termdeck apply <theme>` | A marked block in its config |
 | **iTerm2** | `termdeck install <theme> --target iterm2` | Nothing — it watches its Dynamic Profiles directory |
-| **Warp** | `termdeck install <theme> --target warp` | Nothing — it watches its themes directory |
 | **Kitty** | `termdeck install <theme> --target kitty` | One `include`, in a marked block |
 | **Alacritty** | `termdeck install <theme> --target alacritty` | One `import`, in a marked block |
 

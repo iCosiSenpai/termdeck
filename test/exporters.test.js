@@ -73,13 +73,6 @@ test("full exporters include wallpaper and terminal effects", () => {
 
 });
 
-test("Warp exports a native wallpaper profile", () => {
-  const warp = exportTheme(theme, "warp", { wallpaperPath: "/tmp/nordic-aurora.jpg" });
-  assert.match(warp, /background_image:/);
-  assert.match(warp, /path: 'nordic-aurora\.jpg'/);
-
-});
-
 test("Alacritty exports its complete native subset without fake wallpaper support", () => {
   const output = exportTheme(theme, "alacritty", { profileName: "glass" });
   assert.match(output, /opacity = 0\.86/);

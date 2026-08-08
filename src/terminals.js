@@ -62,21 +62,6 @@ export const installers = {
     wiring: null,
     next: "Open iTerm2 → Settings → Profiles and choose it. No restart needed.",
   },
-  warp: {
-    platforms: ["darwin", "linux"],
-    bundles: ["/Applications/Warp.app"],
-    binaries: ["warp-terminal"],
-    directory: (env, platform) => (platform === "darwin"
-      ? path.join(homeOf(env), ".warp", "themes")
-      : path.join(env.XDG_DATA_HOME || path.join(homeOf(env), ".local", "share"), "warp-terminal", "themes")),
-    // The one exception: Warp resolves the image relative to its themes directory.
-    assetDir: null,
-    // Warp resolves background_image.path relative to this directory, which is
-    // why the artwork has to land beside the theme rather than in an assets
-    // subdirectory like every other target.
-    wiring: null,
-    next: "Open Warp → Settings → Appearance → Themes and choose it. Warp discovers a themes directory it has never seen only after a minute or a restart, so restart it if the list looks unchanged.",
-  },
   kitty: {
     platforms: ["darwin", "linux"],
     bundles: ["/Applications/kitty.app"],

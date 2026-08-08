@@ -4,6 +4,10 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** the Warp target. `termdeck export --target warp` and `termdeck install --target warp` now fail with the list of remaining targets. Warp's theme schema reaches colours, cursor, and background art and stops there: window opacity, blur, padding, and pane dimming are global application settings that a theme file cannot address, so a Cozy or Glass profile arrived at Warp with two of its five visual surfaces intact and the rest silently dropped. It was also the only target needing a format conversion — JPEG via macOS `sips` — and the only one that had to keep its artwork inside the directory the terminal reads, since it resolves `background_image.path` relative to it. Removing it deletes that exception, the `sips` dependency, and a capability row that promised less than every other line in the table. Four terminals remain, all configured automatically.
+
 ### Fixed
 
 - Artwork no longer lands in a directory a terminal parses as configuration. iTerm2 reads every entry in `DynamicProfiles/` as a Dynamic Profile, so the `assets/` directory Termdeck put beside the profiles made it report `Could not read Dynamic Profile from file .../DynamicProfiles/assets` plus one further error for each image inside. Each terminal's images now live in `<termdeck home>/installs/<terminal>/`, referenced absolutely — one directory per terminal, so uninstalling one cannot delete an image another still points at. Warp keeps its artwork beside the theme, because it is the one terminal that resolves `background_image.path` relative to its themes directory.

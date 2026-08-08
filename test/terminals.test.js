@@ -106,34 +106,12 @@ test("no terminal is handed an image in a directory it parses as configuration",
     }
 
     const configDirectory = installers[target].directory(env, platform);
-    const beside = path.dirname(result.wallpaperFile) === configDirectory;
-    // Warp is the exception, and only because it resolves background_image.path
-    // relative to its themes directory — a directory it reads for themes alone.
-    assert.equal(beside, target === "warp", `${target} puts its artwork in the wrong place`);
+    assert.notEqual(path.dirname(result.wallpaperFile), configDirectory, `${target} puts its artwork in the wrong place`);
     for (const entry of fs.readdirSync(configDirectory, { withFileTypes: true })) {
       assert.ok(entry.isFile(), `${target} would parse the directory ${entry.name} as configuration`);
     }
     remove();
   }
-});
-
-test("Warp gets its artwork beside the theme, because that is how it resolves the path", () => {
-  const { root, env, remove } = sandbox();
-  const result = installForTerminal({ theme, target: "warp", env, platform: "darwin", detect: present });
-
-  const themes = path.join(root, ".warp", "themes");
-  assert.equal(path.dirname(result.output), themes);
-  assert.equal(path.dirname(result.wallpaperFile), themes, "not in an assets subdirectory, which Warp would not find");
-
-  const yaml = fs.readFileSync(result.output, "utf8");
-  const referenced = yaml.match(/^\s+path: '(.+)'$/m)[1];
-  assert.equal(referenced, path.basename(result.wallpaperFile), "the name in the theme is the name on disk");
-  assert.ok(fs.existsSync(path.join(themes, referenced)), "and resolves relative to the themes directory");
-
-  // Linux keeps its themes somewhere else entirely.
-  const onLinux = installers.warp.directory({ HOME: root }, "linux");
-  assert.equal(onLinux, path.join(root, ".local", "share", "warp-terminal", "themes"));
-  remove();
 });
 
 test("Kitty gets the one line it needs, inside a block Termdeck can take back", () => {
@@ -166,16 +144,16 @@ test("Kitty gets the one line it needs, inside a block Termdeck can take back", 
 
 test("a terminal with a theme picker keeps every theme installed into it", () => {
   const { env, remove } = sandbox();
-  const first = installForTerminal({ theme, target: "warp", env, platform: "darwin", detect: present });
-  const second = installForTerminal({ theme: getTheme("ember-forge"), target: "warp", env, platform: "darwin", detect: present });
+  const first = installForTerminal({ theme, target: "iterm2", env, platform: "darwin", detect: present });
+  const second = installForTerminal({ theme: getTheme("ember-forge"), target: "iterm2", env, platform: "darwin", detect: present });
 
   assert.deepEqual(second.superseded, [], "nothing is replaced: choosing among them is the point");
   assert.ok(fs.existsSync(first.output), "the first theme is still there to pick");
   assert.ok(fs.existsSync(second.output));
-  assert.deepEqual(Object.keys(readManifest(env).warp.themes).sort(), ["ember-forge", "tokyo-midnight"]);
+  assert.deepEqual(Object.keys(readManifest(env).iterm2.themes).sort(), ["ember-forge", "tokyo-midnight"]);
 
-  const taken = uninstallFromTerminal({ target: "warp", env });
-  assert.equal(taken.removed.length, 4, "and uninstalling takes back both themes and both images");
+  const taken = uninstallFromTerminal({ target: "iterm2", env });
+  assert.equal(taken.removed.length, 4, "and uninstalling takes back both profiles and both images");
   remove();
 });
 
@@ -245,7 +223,7 @@ test("a configuration file the reader owns keeps everything but the block", () =
 });
 
 test("every installable target declares where it goes and what it needs", () => {
-  assert.deepEqual(installTargets, ["iterm2", "warp", "kitty", "alacritty"]);
+  assert.deepEqual(installTargets, ["iterm2", "kitty", "alacritty"]);
   assert.ok(!installTargets.includes("ghostty"), "termdeck apply is Ghostty's installer, and does far more than copy a file");
 
   for (const target of installTargets) {
@@ -315,5 +293,4 @@ test("a terminal that reads one file has nothing to do with the whole catalog", 
   assert.equal(isExclusive("kitty"), true, "an include points at one file");
   assert.equal(isExclusive("alacritty"), true, "so does an import");
   assert.equal(isExclusive("iterm2"), false, "a Dynamic Profiles directory holds as many as you like");
-  assert.equal(isExclusive("warp"), false, "and so does a theme picker");
 });

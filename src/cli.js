@@ -47,8 +47,8 @@ Usage:
   termdeck capabilities
   termdeck profiles
   termdeck status
-  termdeck install <theme> --target ghostty|iterm2|warp|kitty|alacritty [--profile NAME]
-  termdeck install --all --target ghostty|iterm2|warp
+  termdeck install <theme> --target ghostty|iterm2|kitty|alacritty [--profile NAME]
+  termdeck install --all --target ghostty|iterm2
   termdeck update [--yes]
   termdeck version
   termdeck doctor
