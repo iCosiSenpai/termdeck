@@ -36,6 +36,14 @@ const homeOf = (env) => env.HOME || os.homedir();
 const xdgConfig = (env) => env.XDG_CONFIG_HOME || path.join(homeOf(env), ".config");
 
 /**
+ * Where a terminal's artwork goes. Termdeck keeps it under its own home, one
+ * directory per terminal, so uninstalling one cannot remove an image another is
+ * still pointing at — and so nothing that a terminal parses as configuration ever
+ * shares a directory with a PNG.
+ */
+const artworkDir = (env, target) => path.join(resolvePaths(env).termdeckHome, "installs", target);
+
+/**
  * Where each terminal reads a theme from, and what has to be added to its own
  * configuration for it to look. Two shapes exist: a dedicated directory the
  * terminal watches, and a directory plus one line in a file the reader owns.
@@ -48,9 +56,11 @@ export const installers = {
     platforms: ["darwin"],
     bundles: ["/Applications/iTerm.app"],
     directory: (env) => path.join(homeOf(env), "Library", "Application Support", "iTerm2", "DynamicProfiles"),
+    // Every entry here is read as a profile, a directory included.
+    assetDir: (env) => artworkDir(env, "iterm2"),
     // iTerm2 watches this directory and loads a Dynamic Profile immediately.
     wiring: null,
-    next: "Pick it in iTerm2 → Settings → Profiles. No restart needed.",
+    next: "Open iTerm2 → Settings → Profiles and choose it. No restart needed.",
   },
   warp: {
     platforms: ["darwin", "linux"],
@@ -59,17 +69,20 @@ export const installers = {
     directory: (env, platform) => (platform === "darwin"
       ? path.join(homeOf(env), ".warp", "themes")
       : path.join(env.XDG_DATA_HOME || path.join(homeOf(env), ".local", "share"), "warp-terminal", "themes")),
+    // The one exception: Warp resolves the image relative to its themes directory.
+    assetDir: null,
     // Warp resolves background_image.path relative to this directory, which is
     // why the artwork has to land beside the theme rather than in an assets
     // subdirectory like every other target.
     wiring: null,
-    next: "Pick it in Settings → Appearance → Themes. Warp can take a minute to notice a new themes directory.",
+    next: "Open Warp → Settings → Appearance → Themes and choose it. Warp discovers a themes directory it has never seen only after a minute or a restart, so restart it if the list looks unchanged.",
   },
   kitty: {
     platforms: ["darwin", "linux"],
     bundles: ["/Applications/kitty.app"],
     binaries: ["kitty"],
     directory: (env) => path.join(xdgConfig(env), "kitty"),
+    assetDir: (env) => artworkDir(env, "kitty"),
     wiring: {
       file: (env) => path.join(xdgConfig(env), "kitty", "kitty.conf"),
       block: (installed) => `include ${path.basename(installed)}`,
@@ -207,7 +220,8 @@ export function installForTerminal({
 
   const directory = installer.directory(env, platform);
   const output = path.join(directory, installedName(theme, target));
-  const written = writeThemeExport({ theme, target, output, profileName });
+  const assetDir = installer.assetDir ? installer.assetDir(env, platform) : null;
+  const written = writeThemeExport({ theme, target, output, profileName, assetDir });
 
   entry.themes[theme.slug] = {
     files: [written.output, written.wallpaperFile].filter(Boolean),
@@ -249,6 +263,14 @@ export function uninstallFromTerminal({ target, env = process.env }) {
       if (fs.existsSync(file)) {
         fs.rmSync(file, { force: true });
         removed.push(file);
+      }
+      // A directory Termdeck created for artwork and then emptied is litter, and
+      // in a directory a terminal parses it is worse than litter.
+      const parent = path.dirname(file);
+      try {
+        if (fs.existsSync(parent) && fs.readdirSync(parent).length === 0) fs.rmdirSync(parent);
+      } catch {
+        // A directory that will not go is one the reader can keep.
       }
     }
   }

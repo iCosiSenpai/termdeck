@@ -4,6 +4,15 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Fixed
+
+- Artwork no longer lands in a directory a terminal parses as configuration. iTerm2 reads every entry in `DynamicProfiles/` as a Dynamic Profile, so the `assets/` directory Termdeck put beside the profiles made it report `Could not read Dynamic Profile from file .../DynamicProfiles/assets` plus one further error for each image inside. Each terminal's images now live in `<termdeck home>/installs/<terminal>/`, referenced absolutely — one directory per terminal, so uninstalling one cannot delete an image another still points at. Warp keeps its artwork beside the theme, because it is the one terminal that resolves `background_image.path` relative to its themes directory.
+- `uninstall` removes an artwork directory it created once the last image is gone, instead of leaving an empty `assets/` behind.
+
+### Termdeck
+
+- `install` now says what the chosen terminal cannot represent, and that installing is not choosing. Alacritty has no background image, so a theme installed there is colours, opacity, padding and cursor — visibly less than the wallpaper the deck advertises, and worth knowing before hunting for the artwork rather than after. For every terminal with a theme picker, `install` states outright that nothing changes until the theme is selected there; Warp's instruction now also says that a themes directory it has never seen is discovered only after a minute or a restart.
+
 ## [0.6.0] - 2026-08-08
 
 ### Removed

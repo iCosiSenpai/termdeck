@@ -68,17 +68,53 @@ test("a terminal that is not here is told, not guessed at", () => {
   remove();
 });
 
-test("a Dynamic Profile lands where iTerm2 watches for one", () => {
+test("a Dynamic Profile lands where iTerm2 watches for one, and nothing else does", () => {
   const { root, env, remove } = sandbox();
   const result = installForTerminal({ theme, target: "iterm2", profileName: "glass", env, platform: "darwin", detect: present });
 
-  assert.equal(result.output, path.join(root, "Library", "Application Support", "iTerm2", "DynamicProfiles", "termdeck-tokyo-midnight.json"));
+  const watched = path.join(root, "Library", "Application Support", "iTerm2", "DynamicProfiles");
+  assert.equal(result.output, path.join(watched, "termdeck-tokyo-midnight.json"));
   const profile = JSON.parse(fs.readFileSync(result.output, "utf8"));
   assert.equal(profile.Profiles[0].Name, "Termdeck — Tokyo Midnight");
   assert.ok(profile.Profiles[0]["Background Image Location"], "the artwork is referenced");
   assert.ok(fs.existsSync(result.wallpaperFile), "and it is there");
   assert.equal(result.wiring, null, "iTerm2 needs nothing added to a file the reader owns");
+
+  // iTerm2 reads every entry in this directory as a Dynamic Profile. An assets
+  // directory beside the profiles made it report an error for the directory and
+  // one more for each file inside it, so the artwork lives under Termdeck's home.
+  assert.deepEqual(fs.readdirSync(watched), ["termdeck-tokyo-midnight.json"], "only profiles, and no directory to misread");
+  assert.equal(result.wallpaperFile, path.join(root, "termdeck", "installs", "iterm2", "tokyo-midnight.png"));
+  assert.match(profile.Profiles[0]["Background Image Location"], /^\//, "referenced absolutely, since it is no longer beside the profile");
+
+  // One terminal's artwork is not another's to remove.
+  const alsoInstalled = installForTerminal({ theme, target: "kitty", env, platform: "darwin", detect: present });
+  assert.notEqual(alsoInstalled.wallpaperFile, result.wallpaperFile, "each terminal keeps its own copy");
+  uninstallFromTerminal({ target: "kitty", env });
+  assert.ok(fs.existsSync(result.wallpaperFile), "so uninstalling one leaves the other's image alone");
   remove();
+});
+
+test("no terminal is handed an image in a directory it parses as configuration", () => {
+  for (const target of installTargets) {
+    const { env, remove } = sandbox();
+    const platform = installers[target].platforms[0];
+    const result = installForTerminal({ theme, target, env, platform, detect: present });
+    if (!result.wallpaperFile) {
+      remove();
+      continue;
+    }
+
+    const configDirectory = installers[target].directory(env, platform);
+    const beside = path.dirname(result.wallpaperFile) === configDirectory;
+    // Warp is the exception, and only because it resolves background_image.path
+    // relative to its themes directory — a directory it reads for themes alone.
+    assert.equal(beside, target === "warp", `${target} puts its artwork in the wrong place`);
+    for (const entry of fs.readdirSync(configDirectory, { withFileTypes: true })) {
+      assert.ok(entry.isFile(), `${target} would parse the directory ${entry.name} as configuration`);
+    }
+    remove();
+  }
 });
 
 test("Warp gets its artwork beside the theme, because that is how it resolves the path", () => {

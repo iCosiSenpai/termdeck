@@ -18,7 +18,7 @@ function copyWallpaper(source, destination, target) {
   execFileSync("/usr/bin/sips", ["-s", "format", "jpeg", source, "--out", destination], { stdio: "ignore" });
 }
 
-export function writeThemeExport({ theme, target, output, profileName = "cozy" }) {
+export function writeThemeExport({ theme, target, output, profileName = "cozy", assetDir = null }) {
   const source = path.join(projectRoot, theme.wallpaper);
   fs.mkdirSync(path.dirname(output), { recursive: true });
 
@@ -26,9 +26,13 @@ export function writeThemeExport({ theme, target, output, profileName = "cozy" }
   if (terminalCapabilities[target]?.wallpaper) {
     if (!fs.existsSync(source)) throw new Error(`Wallpaper asset missing: ${source}`);
     const wallpaperName = target === "warp" ? `${theme.slug}.jpg` : path.basename(source);
-    wallpaperFile = target === "warp"
-      ? path.join(path.dirname(output), wallpaperName)
-      : path.join(path.dirname(output), "assets", wallpaperName);
+    // Warp resolves background_image.path relative to its themes directory, so its
+    // artwork has to sit beside the theme. Everywhere else the caller decides,
+    // because a directory a terminal watches for configuration is no place to put
+    // an image: iTerm2 reads every entry in DynamicProfiles as a profile, and
+    // reported one error for the directory and another for each file inside it.
+    const directory = assetDir || (target === "warp" ? path.dirname(output) : path.join(path.dirname(output), "assets"));
+    wallpaperFile = path.join(directory, wallpaperName);
     copyWallpaper(source, wallpaperFile, target);
   }
 

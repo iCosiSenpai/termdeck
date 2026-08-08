@@ -357,6 +357,15 @@ export async function run(argv) {
         if (chosen.length === 1) console.log(result.next);
       }
       if (chosen.length > 1) console.log(`\n${installers[target].next}`);
+
+      const item = terminalCapabilities[target];
+      const missing = ["wallpaper", "opacity", "blur", "padding", "cursor"].filter((feature) => !item[feature]);
+      if (missing.length > 0) {
+        console.log(`${c.dim}${item.name} has no ${missing.join(", ")}: this theme carries what it can — see termdeck capabilities.${c.reset}`);
+      }
+      if (!isExclusive(target)) {
+        console.log(`${c.yellow}!${c.reset} Nothing changes until you pick it in ${c.bold}${item.name}${c.reset}. Installing makes a theme available; choosing it is yours.`);
+      }
       console.log(`${c.dim}Take it back with: termdeck uninstall --target ${target}${c.reset}`);
       break;
     }
