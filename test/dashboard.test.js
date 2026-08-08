@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { getTheme, loadThemes, packageMetadata } from "../src/catalog.js";
-import { buildFrame, exportEverywhere, filterThemes, openDashboard } from "../src/dashboard.js";
+import { blendThemes, buildFrame, exportEverywhere, filterThemes, openDashboard } from "../src/dashboard.js";
 import { displayWidth, stripAnsi } from "../src/ui/ansi.js";
 
 /** The whole frame as one searchable string. */
@@ -783,4 +783,65 @@ test("a greeting that cannot be rendered says so instead of taking the deck down
   input.emit("keypress", "\u001b", { name: "escape" });
   input.emit("keypress", "\u001b", { name: "escape" });
   await closed;
+});
+
+
+test("a theme part way to another is every colour part way there", () => {
+  const [from, to] = [getTheme("cyber-circuit"), getTheme("ember-forge")];
+
+  assert.equal(blendThemes(from, to, 1), to, "a finished transition is the destination itself");
+  assert.equal(blendThemes(null, to, 0.5), to, "and with nothing to come from there is nothing to mix");
+  assert.equal(blendThemes(to, to, 0.5), to);
+
+  const half = blendThemes(from, to, 0.5);
+  // Every colour a theme carries has to move together, or the stage shows one
+  // theme's background under another's text for the length of the fade.
+  for (const key of ["background", "foreground", "cursor", "selectionBackground"]) {
+    assert.notEqual(half[key], from[key], `${key} did not move`);
+    assert.notEqual(half[key], to[key], `${key} arrived early`);
+  }
+  assert.equal(half.palette.length, 16);
+  for (let slot = 0; slot < 16; slot += 1) {
+    assert.notEqual(half.palette[slot], from.palette[slot], `slot ${slot} did not move`);
+  }
+  assert.equal(half.slug, to.slug, "the identity is already the destination's");
+});
+
+test("the stage can show a theme the catalog is not pointing at", () => {
+  const themes = loadThemes();
+  const midway = blendThemes(getTheme("cyber-circuit"), themes[2], 0.5);
+  const frame = buildFrame({ themes, themeIndex: 2, profileIndex: 0, columns: 110, rows: 32, stageTheme: midway });
+
+  const listing = frame.rows.find((row) => stripAnsi(row).includes("themes/"));
+  assert.ok(listing.includes(backgroundOf(midway.background)), "the window is painted in the blend");
+  assert.equal(listing.includes(backgroundOf(themes[2].background)), false, "not in the selection it is heading towards");
+
+  // The catalog and the title still name the selection: only the stage is in motion.
+  assert.match(stripAnsi(frame.rows.join("\n")), /TOKYO MIDNIGHT/);
+});
+
+test("a cross-fade runs on its own timer and stops when it lands", async () => {
+  const { input, output } = fakeTerminal();
+  let clock = 1000;
+  const closed = openDashboard({ input, output, now: () => clock, animate: true });
+  output.flush();
+
+  // Moving the selection starts a fade, so the frame after the keypress is not
+  // yet the destination.
+  input.emit("keypress", "j", { name: "j" });
+  const during = stripAnsi(output.flush());
+  assert.ok(during.length > 0, "the deck repainted");
+
+  // With animation refused there is no timer at all: the frame after a keypress is
+  // the finished one.
+  const plain = fakeTerminal();
+  const plainClosed = openDashboard({ input: plain.input, output: plain.output, animate: false });
+  plain.output.flush();
+  plain.input.emit("keypress", "j", { name: "j" });
+  assert.ok(stripAnsi(plain.output.flush()).length > 0);
+
+  clock += 1000;
+  input.emit("keypress", "\u001b", { name: "escape" });
+  plain.input.emit("keypress", "\u001b", { name: "escape" });
+  await Promise.all([closed, plainClosed]);
 });

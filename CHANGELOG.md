@@ -6,6 +6,11 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ### Control Center
 
+- **Moving through the catalog cross-fades the preview** instead of replacing it. Every colour a theme carries — background, foreground, cursor, selection, and all sixteen slots — is mixed together over 180 ms, so the stage reads as one surface changing colour rather than a screen being swapped. The catalog and the title name the selection immediately; only the stage is in motion.
+  - It runs on a timer that starts when a fade begins and clears itself the moment it lands, so an open deck sitting idle wakes nothing up. The timer is unreferenced, so it can never hold the process open.
+  - A blinking preview cursor was built here and taken out again: it meant a timer ticking for as long as the deck was open in order to move one character, which is not a trade a terminal should make.
+  - Animation is skipped without truecolour or off a terminal — a blend has nothing to land on in sixteen colours, and nobody is watching a pipe — so those cases go straight to the finished frame.
+
 - **The deck is laid out again from the top.** Four rows of block art carrying the deck's own name were the largest thing on screen and told a reader who had just opened Termdeck what they had opened; the header is now one row, and it spends the space on what is actually applied. The repository line and the author credit are gone from a screen nobody opens to read them.
 - **The live preview runs a session instead of listing the theme's own hex values.** It used to print `theme = tokyo-midnight`, `background = #0A0B1A`, `cursor = …` — a table of numbers, in the one place on screen where the colours themselves were already visible, repeating what the pane above had said. It now runs a prompt, a listing, a dirty branch, a test suite that passes and one that could fail, so the palette is judged doing the work a reader looks at all day: blue for paths, green for what passed, red for what did not, yellow for what changed, magenta for the branch. Every colour is taken by ANSI slot, so the session shows what the terminal will really do with the sixteen slots the theme sets.
   - A command and its output are one group and are kept or dropped together as the pane shrinks, because `❯ git status --short` printing nothing is a worse preview than not running it.

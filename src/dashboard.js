@@ -290,6 +290,27 @@ function swatchRows(theme, palette, compact) {
  * and falls back to plain swatches otherwise.
  */
 /**
+ * A theme part of the way between two themes, so moving through the catalog reads
+ * as one surface changing colour rather than a screen being replaced. Every colour
+ * a theme carries is mixed, so nothing on the stage lags behind the rest.
+ *
+ * At `amount` 0 this is `from`; at 1 it is `to`.
+ */
+export function blendThemes(from, to, amount) {
+  if (!from || from === to || amount >= 1) return to;
+  const mix = (one, two) => blend(one, two, amount);
+  return {
+    ...to,
+    background: mix(from.background, to.background),
+    foreground: mix(from.foreground, to.foreground),
+    cursor: mix(from.cursor, to.cursor),
+    selectionBackground: mix(from.selectionBackground, to.selectionBackground),
+    selectionForeground: mix(from.selectionForeground || from.foreground, to.selectionForeground || to.foreground),
+    palette: to.palette.map((colour, index) => mix(from.palette[index], colour)),
+  };
+}
+
+/**
  * The right half of the deck, in reading order: what this theme is, what it looks
  * like, and how the four profiles differ.
  *
@@ -458,7 +479,7 @@ function statusLine({ theme, active, message, ghostty = true, palette }) {
  * pure functions of the state, and the frame decides where they go, so a small
  * terminal drops content instead of drawing over the controls.
  */
-export function buildFrame({ themes, themeIndex, profileIndex, active, message, help = false, updates = null, showingUpdate = false, greeting = null, filter = "", filtering = false, destination = null, ghostty = true, columns = 100, rows = 30, depth = 24, blink = true }) {
+export function buildFrame({ themes, themeIndex, profileIndex, active, message, help = false, updates = null, showingUpdate = false, greeting = null, filter = "", filtering = false, destination = null, ghostty = true, columns = 100, rows = 30, depth = 24, blink = true, stageTheme = null }) {
   const palette = createPalette(depth);
   const { dim, muted, reset } = palette;
   const width = Math.max(64, columns);
@@ -496,7 +517,7 @@ export function buildFrame({ themes, themeIndex, profileIndex, active, message, 
 
   const catalogRows = catalogPanel({ themes, themeIndex, active, palette, width: leftWidth, height: bodyHeight, narrow, filter, filtering });
   const stageRows = theme
-    ? stagePanel({ theme, profile, profileIndex, palette, width: rightPanelWidth, height: bodyHeight, compact, destination, ghostty, blink })
+    ? stagePanel({ theme: stageTheme || theme, profile, profileIndex, palette, width: rightPanelWidth, height: bodyHeight, compact, destination, ghostty, blink })
     : [`${muted}Nothing to preview.${reset}`, "", `${dim}Refine the filter or press Esc to clear it.${reset}`];
   for (let index = 0; index < bodyHeight; index += 1) {
     const segments = [];
@@ -566,7 +587,11 @@ function attempt(action) {
   }
 }
 
-export function openDashboard({ input = process.stdin, output = process.stdout, checkForUpdates = null, reload = reloadGhostty, ghostty = detectGhostty().installed, validate = ghostty ? validateGhosttyConfig : null, greet = renderGreeting } = {}) {
+/** Long enough to be seen as a change, short enough that a held arrow key still flies. */
+const TRANSITION_MS = 180;
+const FRAME_MS = 30;
+
+export function openDashboard({ input = process.stdin, output = process.stdout, checkForUpdates = null, reload = reloadGhostty, ghostty = detectGhostty().installed, validate = ghostty ? validateGhosttyConfig : null, greet = renderGreeting, now = () => Date.now(), animate = null } = {}) {
   const themes = loadThemes();
   const names = Object.keys(profiles);
   let active = readState();
@@ -591,6 +616,37 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
 
   return new Promise((resolve, reject) => {
     const screen = createScreen({ output, redraw: () => draw() });
+
+    // Animation needs real colour to mix and a real terminal to paint into. In
+    // sixteen colours a blend has nothing to land on, and off a terminal there is
+    // nobody watching, so both cases skip straight to the finished frame.
+    const animated = animate ?? (Boolean(output.isTTY) && depth >= 8);
+    let transition = null;
+    let timer = null;
+
+    /**
+     * Runs only while a cross-fade is in flight and stops the moment it lands, so
+     * an open deck sitting idle wakes nothing up. A blinking cursor was tried here
+     * and taken out again: it meant a timer ticking for as long as the deck was
+     * open, to move one character, which is not a trade a terminal should make.
+     */
+    function pump() {
+      if (timer) return;
+      timer = setInterval(() => {
+        if (transition && now() - transition.startedAt >= TRANSITION_MS) transition = null;
+        draw();
+        if (!transition) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }, FRAME_MS);
+      timer.unref?.();
+    }
+
+    // What the stage is currently showing. Comparing it in draw() means every path
+    // that changes the selection gets the cross-fade, rather than each key handler
+    // having to remember to ask for one.
+    let shown = null;
     const signalHandlers = new Map();
     const updateCheck = new AbortController();
     let restored = false;
@@ -632,6 +688,13 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
 
     function draw() {
       try {
+        const selected = visible[themeIndex];
+        if (animated && shown && selected && shown !== selected && !transition) {
+          transition = { from: shown, startedAt: now() };
+          pump();
+        }
+        shown = selected || shown;
+
         screen.paint(buildFrame({
           themes: visible,
           themeIndex,
@@ -649,6 +712,12 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
           columns: output.columns,
           rows: output.rows,
           depth,
+          // While a transition runs the stage shows a theme part way between the
+          // one it was showing and the one now selected. The catalog and the title
+          // already name the selection: only the stage is in motion.
+          stageTheme: transition
+            ? blendThemes(transition.from, visible[themeIndex], Math.min(1, (now() - transition.startedAt) / TRANSITION_MS))
+            : null,
         }).rows);
       } catch (error) {
         fail(error);
