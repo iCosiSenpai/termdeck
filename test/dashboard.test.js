@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { loadThemes, packageMetadata } from "../src/catalog.js";
+import { getTheme, loadThemes, packageMetadata } from "../src/catalog.js";
 import { buildFrame, exportEverywhere, filterThemes, openDashboard } from "../src/dashboard.js";
 import { displayWidth, stripAnsi } from "../src/ui/ansi.js";
 
@@ -23,7 +23,8 @@ test("dashboard renders the selected theme, profiles, and controls", () => {
     columns: 120,
     rows: 32,
   });
-  assert.match(output, /TOKYO MIDNIGHT {2}v1\.0\.0/);
+  // Read from the catalog rather than pinned, so a theme revision is not a test failure.
+  assert.ok(output.includes(`TOKYO MIDNIGHT  v${getTheme("tokyo-midnight").version}`), "the deck names the theme and the version the catalog carries");
   assert.match(output, /GLASS/);
   assert.match(output, /ENTER apply/);
   assert.match(output, /PROFILE {3}1 COZY {3}2 FOCUS {3}3 GLASS {3}4 PRESENTATION/);
@@ -41,7 +42,7 @@ test("the deck states each thing once and ends with its controls", () => {
     themes,
     themeIndex: 2,
     profileIndex: 2,
-    active: { theme: "nordic-aurora", profile: "cozy", themeVersion: "1.0.0" },
+    active: { theme: "nordic-aurora", profile: "cozy", themeVersion: getTheme("nordic-aurora").version },
     destination: "~/Library/Application Support/com.mitchellh.ghostty/config",
     columns: 120,
     rows: 36,
@@ -63,7 +64,7 @@ test("the deck states each thing once and ends with its controls", () => {
 
   // The foot of the deck carries only the keys and the last outcome.
   assert.match(stripAnsi(frame.rows.at(-3)), /^ {2}ENTER apply/);
-  assert.match(stripAnsi(frame.rows.at(-2)), /Applied: nordic-aurora · cozy · v1\.0\.0/);
+  assert.ok(stripAnsi(frame.rows.at(-2)).includes(`Applied: nordic-aurora · cozy · v${getTheme("nordic-aurora").version}`));
 
   assert.match(plain, /ENTER writes ~\/Library\/Application Support\/com\.mitchellh\.ghostty\/config/, "the deck names the file it would rewrite");
 });
@@ -281,8 +282,8 @@ test("the live preview grows and shrinks with the pane, one whole snippet at a t
   const paneRows = (columns, rows, depth = 24) => stripAnsi(buildFrame({ themes, themeIndex: 2, profileIndex: 0, columns, rows, depth }).rows.join("\n"));
 
   const tall = paneRows(120, 34);
-  assert.match(tall, /cursor = #FF7EDB/, "the tallest pane shows every colour it can name");
-  assert.match(tall, /selection = #302A5C/);
+  assert.ok(tall.includes(`cursor = ${getTheme("tokyo-midnight").cursor}`), "the tallest pane shows every colour it can name");
+  assert.ok(tall.includes(`selection = ${getTheme("tokyo-midnight").selectionBackground}`));
 
   const medium = paneRows(100, 30);
   assert.match(medium, /foreground = /, "a shorter pane keeps the listing");

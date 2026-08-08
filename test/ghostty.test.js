@@ -34,11 +34,11 @@ test("apply writes a managed config and uninstall restores user lines", () => {
   const applied = fs.readFileSync(config, "utf8");
   assert.match(applied, /copy-on-select = clipboard/);
   assert.match(applied, /background-image = /);
-  assert.match(applied, /Resonant Rover v1\.0\.0/);
+  assert.ok(applied.includes(`Resonant Rover v${getTheme("resonant-rover").version}`));
   assert.match(applied, /font-family = Test Mono/);
   assert.doesNotMatch(applied, /^font-size\s*=/m);
   assert.ok(fs.existsSync(result.wallpaperFile));
-  assert.equal(JSON.parse(fs.readFileSync(result.state, "utf8")).themeVersion, "1.0.0");
+  assert.equal(JSON.parse(fs.readFileSync(result.state, "utf8")).themeVersion, getTheme("resonant-rover").version);
 
   const removed = uninstallGhostty(env);
   assert.equal(removed.changed, true);

@@ -1,14 +1,14 @@
 {
   "slug": "cyber-circuit",
   "name": "Cyber Circuit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "core",
   "order": 20,
   "description": "Electric cyan, hot magenta and acid-lime on black glass.",
-  "background": "#07080D",
+  "background": "#030409",
   "foreground": "#E7F7FF",
-  "cursor": "#00F5FF",
-  "selectionBackground": "#3B1760",
+  "cursor": "#00EFFA",
+  "selectionBackground": "#3A165F",
   "selectionForeground": "#FFFFFF",
   "wallpaper": "assets/wallpapers/cyber-circuit.png",
   "wallpaperOpacity": "0.16",
@@ -17,7 +17,21 @@
     "artworkLicense": "MIT"
   },
   "palette": [
-    "#11131D", "#FF3B77", "#64F58D", "#FFD166", "#4D7CFE", "#E040FB", "#00D9E8", "#C8D7E3",
-    "#4B5266", "#FF6B9A", "#8BFFAA", "#FFE28A", "#7B9CFF", "#F477FF", "#5CFAFF", "#FFFFFF"
+    "#11131D",
+    "#FF3B77",
+    "#64F58D",
+    "#FFD166",
+    "#4D7CFE",
+    "#E040FB",
+    "#00D9E8",
+    "#C8D7E3",
+    "#394053",
+    "#FF6B9A",
+    "#8BFFAA",
+    "#FFE28A",
+    "#7B9CFF",
+    "#F477FF",
+    "#5CFAFF",
+    "#FFFFFF"
   ]
 }

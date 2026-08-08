@@ -1,14 +1,14 @@
 {
   "slug": "carbon-mono",
   "name": "Carbon Mono",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "core",
   "order": 60,
   "description": "A restrained graphite palette with one crisp mint signal.",
-  "background": "#0D0F10",
+  "background": "#1C2124",
   "foreground": "#D9DEDC",
-  "cursor": "#78E6C8",
-  "selectionBackground": "#293632",
+  "cursor": "#4FDCB4",
+  "selectionBackground": "#364641",
   "selectionForeground": "#F2FFFB",
   "wallpaper": "assets/wallpapers/carbon-mono.png",
   "wallpaperOpacity": "0.18",
@@ -17,7 +17,21 @@
     "artworkLicense": "MIT"
   },
   "palette": [
-    "#151819", "#C98080", "#8FBEA8", "#C5B68C", "#8FA9B8", "#AD9CB7", "#85B9B2", "#C5CBC8",
-    "#4D5351", "#DEA0A0", "#A9D7C0", "#DDCEA2", "#AAC2CF", "#C5B6CD", "#A1D2CB", "#F0F5F2"
+    "#26292A",
+    "#DB7679",
+    "#7EC2A3",
+    "#C9B67B",
+    "#85ABBF",
+    "#B19ABF",
+    "#70BCB3",
+    "#C3CCC7",
+    "#565C5A",
+    "#EE999A",
+    "#99DBBB",
+    "#E1CE90",
+    "#A1C3D6",
+    "#C9B4D4",
+    "#8FD5CC",
+    "#EFF5F1"
   ]
 }

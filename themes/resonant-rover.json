@@ -1,14 +1,14 @@
 {
   "slug": "resonant-rover",
   "name": "Resonant Rover",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "special",
   "order": 1000,
   "description": "Unofficial Wuthering Waves fan theme: moonlit resonance and quiet gold.",
-  "background": "#080B16",
+  "background": "#101A2E",
   "foreground": "#DCEAF1",
-  "cursor": "#E5B567",
-  "selectionBackground": "#234253",
+  "cursor": "#E3AE3C",
+  "selectionBackground": "#214051",
   "selectionForeground": "#F2FBFF",
   "wallpaper": "assets/wallpapers/resonant-rover.png",
   "wallpaperOpacity": "0.20",
@@ -20,7 +20,21 @@
     "artworkLicense": "Not covered by the MIT License"
   },
   "palette": [
-    "#0D1220", "#D76B6E", "#70BDA3", "#D3B66F", "#548DBA", "#897BB5", "#5EBECD", "#BFCED6",
-    "#3B4558", "#EE8584", "#8CD6BB", "#E5CA84", "#74AAD0", "#A495CC", "#7ED7E3", "#F0F7FA"
+    "#1D2230",
+    "#D76B6E",
+    "#70BDA3",
+    "#D3B66F",
+    "#548DBA",
+    "#897BB5",
+    "#5EBECD",
+    "#BFCED6",
+    "#4A5467",
+    "#EE8584",
+    "#8CD6BB",
+    "#E5CA84",
+    "#74AAD0",
+    "#A495CC",
+    "#7ED7E3",
+    "#F0F7FA"
   ]
 }

@@ -1,14 +1,14 @@
 {
   "slug": "velvet-dusk",
   "name": "Velvet Dusk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "core",
   "order": 40,
   "description": "A soft plum dusk with rose, lavender and candlelight accents.",
-  "background": "#17111D",
+  "background": "#2E2138",
   "foreground": "#E8DCE9",
-  "cursor": "#F4A7C7",
-  "selectionBackground": "#4A304D",
+  "cursor": "#CE9BE8",
+  "selectionBackground": "#5B405E",
   "selectionForeground": "#FFF5FA",
   "wallpaper": "assets/wallpapers/velvet-dusk.png",
   "wallpaperOpacity": "0.16",
@@ -17,7 +17,21 @@
     "artworkLicense": "MIT"
   },
   "palette": [
-    "#211827", "#E06C88", "#9CCDA8", "#E5C890", "#8AADF4", "#C6A0F6", "#91D7E3", "#D7CAD9",
-    "#65546A", "#F08AA2", "#B5E1BC", "#F2D6A2", "#A5C2FA", "#D8B8FF", "#AAE6EE", "#FFF6FD"
+    "#352B3B",
+    "#E06C88",
+    "#9CCDA8",
+    "#E5C890",
+    "#8AADF4",
+    "#C6A0F6",
+    "#91D7E3",
+    "#D7CAD9",
+    "#6D5C72",
+    "#F08AA2",
+    "#B5E1BC",
+    "#F2D6A2",
+    "#A5C2FA",
+    "#D8B8FF",
+    "#AAE6EE",
+    "#FFF6FD"
   ]
 }

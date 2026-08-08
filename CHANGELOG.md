@@ -4,6 +4,16 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Themes
+
+- **All eight themes revised to 1.1.0.** Every background and every accent was reset so that no two themes read as the same theme, and carbon-mono's palette was lifted out of a defect. Nothing else moved: the sixteen slots keep the hues they were designed with, because those were chosen against the artwork sitting behind them, and rotating them is what detaches a theme from its own wallpaper.
+  - Backgrounds were 1.3 apart at the closest, which is below the point anyone can see a difference — cyber-circuit and carbon-mono were the same black. They are now at least 3.5 apart and spread across fourteen points of lightness rather than stacked in four, from cyber-circuit's near-black to velvet-dusk's lifted plum.
+  - Accents were 12.4 apart at the closest, two pinks. They are now at least 15.3 apart.
+  - carbon-mono's own six colours were 5.9 apart, close enough that its red and its green read as the same grey. Lifting its chroma to 27 puts them 8.1 apart while keeping it the least colourful theme in the deck, which is what its name promises.
+- Added `src/colour.js` and a suite that holds all of it: contrast in WCAG's ratio and distance in CIEDE2000, both verified against known values. Six floors are now enforced — distance between palettes, between backgrounds, between accents, between a theme's own colours, WCAG AA on every slot against its own background, and AAA on body text — so two themes cannot drift back together in a later edit.
+  - The floors are anchored to a corpus rather than invented. Across the 383 dark themes Ghostty ships, the median distance between two palettes is 21.1; but among themes anyone would name, Nord and Catppuccin Mocha measure 11.3 and Nord and Dracula 14.1, and nobody confuses those. What separates themes to the eye is the background, the accent, and the character of the palette.
+  - Honest about what is not fixed: the closest pair of palettes is still 6.0 apart. Four separate approaches were measured — rotating hues per theme, a constrained search, regenerating in LCh at fixed chroma, and scaling chroma per theme — and none lifted that number without either pushing a green into yellow, flattening a theme's own colours into one another, or moving hues far enough that a palette no longer matched its artwork. Raising it properly means redesigning themes together with their wallpapers, which is a larger piece of work than a revision.
+
 ## [0.8.0] - 2026-08-08
 
 ### Fixed

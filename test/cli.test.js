@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { getTheme } from "../src/catalog.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -86,7 +87,7 @@ test("the update command reports what it found and changes nothing on its own", 
 test("a pending update is never applied without a confirmation", () => {
   const { env, remove } = staleHome();
   const report = termdeckRefuses(["update"], env);
-  assert.match(report, /Nordic Aurora 0\.1\.0 → 1\.0\.0/, "the alert is printed before the refusal");
+  assert.ok(report.includes(`Nordic Aurora 0.1.0 → ${getTheme("nordic-aurora").version}`), "the alert is printed before the refusal");
   assert.match(report, /Confirmation needs an interactive terminal/);
   assert.match(report, /--yes/, "and points at the unattended switch");
   assert.equal(fs.existsSync(env.TERMDECK_GHOSTTY_CONFIG), false, "no configuration was touched");
