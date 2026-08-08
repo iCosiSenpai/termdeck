@@ -205,6 +205,45 @@ test("uninstalling takes back exactly what the receipt says", () => {
   remove();
 });
 
+test("a configuration file Termdeck created is not left behind empty", () => {
+  const { env, remove } = sandbox();
+  const conf = path.join(env.XDG_CONFIG_HOME, "kitty", "kitty.conf");
+
+  // Nothing configured kitty before Termdeck did.
+  const first = installForTerminal({ theme, target: "kitty", env, platform: "linux", detect: present });
+  assert.ok(fs.existsSync(conf), "so Termdeck writes the file itself");
+  assert.equal(first.wiring.backupFile, null, "with nothing to back up");
+  assert.equal(readManifest(env).kitty.createdWiring, true, "and records that it did");
+
+  // Installing a second theme finds the file already there, which does not make
+  // it the reader's.
+  installForTerminal({ theme: getTheme("ember-forge"), target: "kitty", env, platform: "linux", detect: present });
+  assert.equal(readManifest(env).kitty.createdWiring, true, "still Termdeck's");
+
+  const taken = uninstallFromTerminal({ target: "kitty", env });
+  assert.equal(taken.wiring.removed, true);
+  assert.equal(fs.existsSync(conf), false, "the reader who had no kitty.conf has none after");
+  assert.equal(taken.wiring.backupFile, null, "and no backup of Termdeck's own block");
+  assert.deepEqual(fs.readdirSync(path.dirname(conf)), [], "nothing at all is left in the directory");
+  remove();
+});
+
+test("a configuration file the reader owns keeps everything but the block", () => {
+  const { env, remove } = sandbox();
+  const conf = path.join(env.XDG_CONFIG_HOME, "kitty", "kitty.conf");
+  fs.mkdirSync(path.dirname(conf), { recursive: true });
+  fs.writeFileSync(conf, "font_size 13\n");
+
+  installForTerminal({ theme, target: "kitty", env, platform: "linux", detect: present });
+  assert.equal(readManifest(env).kitty.createdWiring, false, "this file was never Termdeck's");
+
+  const taken = uninstallFromTerminal({ target: "kitty", env });
+  assert.equal(taken.wiring.removed, false);
+  assert.equal(fs.readFileSync(conf, "utf8"), "font_size 13\n", "restored to exactly what it was");
+  assert.ok(fs.existsSync(taken.wiring.backupFile), "and backed up before being touched");
+  remove();
+});
+
 test("every installable target declares where it goes and what it needs", () => {
   assert.deepEqual(installTargets, ["iterm2", "warp", "kitty", "alacritty"]);
   assert.ok(!installTargets.includes("ghostty"), "termdeck apply is Ghostty's installer, and does far more than copy a file");

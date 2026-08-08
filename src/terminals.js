@@ -166,11 +166,14 @@ function wireIn({ wiring, installed, env }) {
   const file = wiring.file(env);
   const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const body = wiring.block(installed, existing);
-  const backupFile = existing ? takeBackup(file) : null;
+  // A backup protects what the reader wrote. A file holding nothing but Termdeck's
+  // own block has nothing to protect, and backing it up on every install leaves a
+  // pile of copies of Termdeck's work.
+  const backupFile = removeManagedBlock(existing).trim() === "" ? null : takeBackup(file);
   const block = [START_MARKER, body, END_MARKER].join("\n");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, replaceManagedBlock(existing, block));
-  return { file, backupFile };
+  return { file, backupFile, created: existing === "" };
 }
 
 /**
@@ -244,6 +247,9 @@ export function installForTerminal({
   }
 
   entry.wiring = wired?.file || entry.wiring || null;
+  // Remembered once and never unset: the second install into a file Termdeck
+  // authored finds it already there, and that does not make it the reader's.
+  entry.createdWiring = entry.createdWiring || Boolean(wired?.created);
   manifest[target] = entry;
   writeManifest(manifest, env);
 
@@ -279,9 +285,18 @@ export function uninstallFromTerminal({ target, env = process.env }) {
   if (entry.wiring && fs.existsSync(entry.wiring)) {
     const content = fs.readFileSync(entry.wiring, "utf8");
     if (content.includes(START_MARKER)) {
-      const backupFile = takeBackup(entry.wiring);
-      fs.writeFileSync(entry.wiring, removeManagedBlock(content));
-      wiring = { file: entry.wiring, backupFile };
+      const left = removeManagedBlock(content);
+      // A configuration file Termdeck created holds nothing once its own block is
+      // taken out, and a backup of Termdeck's own block is nothing worth keeping.
+      // The reader who had no kitty.conf before should have none after.
+      if (entry.createdWiring && left.trim() === "") {
+        fs.rmSync(entry.wiring, { force: true });
+        wiring = { file: entry.wiring, backupFile: null, removed: true };
+      } else {
+        const backupFile = takeBackup(entry.wiring);
+        fs.writeFileSync(entry.wiring, left);
+        wiring = { file: entry.wiring, backupFile, removed: false };
+      }
     }
   }
 

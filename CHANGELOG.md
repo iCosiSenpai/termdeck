@@ -8,6 +8,7 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 - Artwork no longer lands in a directory a terminal parses as configuration. iTerm2 reads every entry in `DynamicProfiles/` as a Dynamic Profile, so the `assets/` directory Termdeck put beside the profiles made it report `Could not read Dynamic Profile from file .../DynamicProfiles/assets` plus one further error for each image inside. Each terminal's images now live in `<termdeck home>/installs/<terminal>/`, referenced absolutely — one directory per terminal, so uninstalling one cannot delete an image another still points at. Warp keeps its artwork beside the theme, because it is the one terminal that resolves `background_image.path` relative to its themes directory.
 - `uninstall` removes an artwork directory it created once the last image is gone, instead of leaving an empty `assets/` behind.
+- `uninstall` no longer leaves behind an empty configuration file, or a backup of Termdeck's own work. A reader with no `kitty.conf` before installing gets the file written for them and removed again afterwards; a reader who has one keeps it byte for byte, backed up first. Backups are now taken only when there is something of the reader's in the file to protect, so installing repeatedly no longer accumulates copies of a file only Termdeck ever wrote.
 
 ### Termdeck
 

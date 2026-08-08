@@ -383,7 +383,11 @@ export async function run(argv) {
         if (taken.removed.length === 0 && !taken.wiring) console.log(`Termdeck has nothing installed for ${terminalCapabilities[target]?.name || target}.`);
         else {
           for (const file of taken.removed) console.log(`${c.green}✓${c.reset} Removed ${c.dim}${file}${c.reset}`);
-          if (taken.wiring) console.log(`${c.green}✓${c.reset} Removed the managed include from ${c.dim}${taken.wiring.file}${c.reset}  ${c.dim}Backup: ${taken.wiring.backupFile}${c.reset}`);
+          if (taken.wiring) {
+            console.log(taken.wiring.removed
+              ? `${c.green}✓${c.reset} Removed ${c.dim}${taken.wiring.file}${c.reset}, which Termdeck had created`
+              : `${c.green}✓${c.reset} Removed the managed include from ${c.dim}${taken.wiring.file}${c.reset}  ${c.dim}Backup: ${taken.wiring.backupFile}${c.reset}`);
+          }
         }
         break;
       }
