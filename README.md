@@ -200,7 +200,7 @@ Termdeck configures **four terminals, all of them automatically**. The selected 
 
 Kitty receives image layout, tint, opacity, macOS blur, padding, decorations, cursor, and inactive-window styling ([Kitty configuration](https://sw.kovidgoyal.net/kitty/conf/)).
 
-Apple Terminal and WezTerm were dropped in 0.6.0, Warp in 0.7.0. Apple Terminal required hand-built `NSKeyedArchiver` plists and a write into another application's preference domain to install. WezTerm is configured in Lua, by hand, by people who want a module to `require` rather than a file left in a directory — serving that well is a different feature, not this one. Warp's theme schema reaches colours, cursor, and background art and stops there: opacity, blur, padding, and pane dimming are global application settings a theme cannot touch, so a Termdeck profile arrived at Warp with two of its five surfaces intact.
+Apple Terminal, WezTerm, and Warp were dropped before 0.8.0. Apple Terminal required hand-built `NSKeyedArchiver` plists and a write into another application's preference domain to install. WezTerm is configured in Lua, by hand, by people who want a module to `require` rather than a file left in a directory — serving that well is a different feature, not this one. The reasons for each are in the [changelog](CHANGELOG.md).
 
 ### Export packages
 
