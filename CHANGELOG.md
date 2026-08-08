@@ -4,6 +4,10 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Termdeck
+
+- The translucency note for terminals with no artwork now names both solid profiles rather than only `focus`, which on Alacritty maps to `decorations = "None"` — a window with no title bar and no close button. `presentation` is solid and keeps the window intact, and the note says which is which.
+
 ## [0.7.0] - 2026-08-08
 
 ### Removed
