@@ -4,6 +4,8 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-08-08
+
 ### Fixed
 
 - A managed block is rewritten where it sits instead of being lifted to the end of the file. Every file Termdeck edits has its block appended on first write, which is right; but rewriting one moved it back to the end, overruling anyone who had positioned it. In a shell startup file that is not cosmetic — the Kiro CLI's own block asks to stay last, and Termdeck's greeting was being appended past it on every install.
@@ -155,6 +157,7 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 - Initial Ghostty theme engine.
 - Added seven palettes, four working profiles, safe config management, and five export targets.
 
+[0.8.0]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.8.0
 [0.7.0]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.7.0
 [0.6.0]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.6.0
 [0.5.5]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.5.5
