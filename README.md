@@ -4,7 +4,7 @@
 
 ### Your terminal has settings. Termdeck gives it a control center.
 
-**A cinematic theme deck, wallpaper system, and profile switcher built for Ghostty.**<br>
+**A cinematic theme deck, wallpaper system, and profile switcher built for [Ghostty](https://ghostty.org).**<br>
 Browse visually. Preview safely. Apply only when it feels right.
 
 [![Release](https://img.shields.io/github/v/release/iCosiSenpai/termdeck?style=for-the-badge&color=67e8f9&labelColor=0b0c18)](https://github.com/iCosiSenpai/termdeck/releases/latest)
@@ -12,13 +12,25 @@ Browse visually. Preview safely. Apply only when it feels right.
 [![Ghostty](https://img.shields.io/badge/Ghostty-1.2%2B-bb9af7?style=for-the-badge&labelColor=0b0c18)](https://ghostty.org)
 [![License](https://img.shields.io/github/license/iCosiSenpai/termdeck?style=for-the-badge&color=8bd5ca&labelColor=0b0c18)](LICENSE)
 
-[Install](#install) · [Control Center](#the-control-center) · [Theme Gallery](#theme-gallery) · [Portability](#one-deck-many-terminals) · [Contribute](CONTRIBUTING.md)
+[Requirements](#requirements) · [Install](#install) · [Control Center](#the-control-center) · [Theme Gallery](#theme-gallery) · [Greeting](#the-startup-greeting) · [Other terminals](#ghostty-first-and-three-others-as-far-as-they-go) · [Contribute](CONTRIBUTING.md)
 
 Created by [**Alessio Cosi**](https://github.com/iCosiSenpai) · [Repository](https://github.com/iCosiSenpai/termdeck) · [Latest release](https://github.com/iCosiSenpai/termdeck/releases/latest)
 
 </div>
 
 ![Tokyo Midnight running in a Termdeck-styled Ghostty window](docs/previews/tokyo-midnight.png)
+
+## Requirements
+
+**[Ghostty](https://ghostty.org).** Termdeck is built for it, tested against it, and every feature that goes beyond sixteen colours exists because Ghostty exposes it: the wallpaper, the opacity and blur, the padding, the window chrome, the split styling, the search highlight, the dock icon, and a configuration reload that lands without restarting anything. It renders on the GPU and stays out of the way, which is the other half of why it is the one this deck is aimed at.
+
+```sh
+brew install --cask ghostty
+```
+
+Or take it from [ghostty.org/download](https://ghostty.org/download).
+
+**Node.js 20 or newer.** Termdeck runs on it and ships with no runtime dependencies of its own.
 
 ## Install
 
@@ -184,9 +196,13 @@ termdeck: Ghostty rejected the generated configuration: cursor-style: invalid va
 
 The block is checked in isolation on purpose. Validating the merged file would fail on any unrelated mistake of your own and make Termdeck undo a good change to atone for it. Problems elsewhere in your configuration are reported, never repaired.
 
-## One deck, many terminals
+## Ghostty first, and three others as far as they go
 
-Termdeck configures **four terminals, all of them automatically**. The selected Cozy, Focus, Glass, or Presentation profile travels with the palette instead of being flattened into colors.
+**Ghostty is the terminal Termdeck is for.** It is the only one `termdeck apply` configures directly, the only one whose configuration is validated before it is written and reloaded after, the only one that gets a themed dock icon, and the only one where a profile reaches every surface it names. It is the one used to develop and test every release.
+
+**Kitty, iTerm2, and Alacritty are supported as far as each of them goes, and no further.** `termdeck install` writes a real native package for each, and each is checked against the actual application before a release — but they are not where the deck's attention is, they receive whatever their own configuration format is able to express, and what a theme looks like in them is not something this project undertakes to guarantee. If one of them matters more to you than Ghostty does, use the exported package as a starting point and expect to edit it.
+
+The table below is what each format can actually carry. The selected Cozy, Focus, Glass, or Presentation profile travels with the palette wherever the terminal has somewhere to put it, rather than being flattened into colours.
 
 | Terminal | Level | Art | Opacity / blur | Cursor | Chrome / layout | Panes | Package |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | --- |
