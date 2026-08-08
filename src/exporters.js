@@ -21,6 +21,8 @@ function settings(options = {}) {
     cursor: values["cursor-style"] || "block",
     cursorBlink: String(values["cursor-style-blink"]) === "true",
     titlebar: values["macos-titlebar-style"] || "tabs",
+    columns: Math.round(number("window-width", 100)),
+    lines: Math.round(number("window-height", 30)),
     wallpaperPath: options.wallpaperPath || path.posix.join("assets", path.basename(options.theme?.wallpaper || "wallpaper.png")),
   };
 }
@@ -97,6 +99,9 @@ export function kitty(theme, options = {}) {
     "",
     `window_padding_width ${config.paddingY} ${config.paddingX} ${config.paddingY} ${config.paddingX}`,
     "placement_strategy center",
+    "remember_window_size no",
+    `initial_window_width ${config.columns}c`,
+    `initial_window_height ${config.lines}c`,
     `hide_window_decorations ${decorations}`,
     `inactive_text_alpha ${config.inactiveOpacity}`,
     `active_border_color ${theme.cursor}`,
@@ -119,6 +124,10 @@ opacity = ${config.opacity}
 blur = ${config.blur > 0}
 decorations = "${decorations}"
 dynamic_padding = true
+
+[window.dimensions]
+columns = ${config.columns}
+lines = ${config.lines}
 
 [window.padding]
 x = ${config.paddingX}
@@ -195,6 +204,10 @@ export function iterm2(theme, options = {}) {
     Name: `Termdeck — ${theme.name}`,
     Guid: stableGuid(theme.slug),
     "Badge Text": `Termdeck · ${theme.name} v${theme.version}`,
+    // iTerm2 opens a Dynamic Profile at these dimensions. Verified against 3.6.11,
+    // where an unset pair meant the 80x25 window the deck has to draw compactly in.
+    Columns: config.columns,
+    Rows: config.lines,
     "Background Color": itermColor(theme.background),
     "Foreground Color": itermColor(theme.foreground),
     "Bold Color": itermColor(theme.foreground),

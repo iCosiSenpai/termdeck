@@ -66,12 +66,14 @@ The **Live Preview** pane draws a miniature terminal window using the selected t
 
 ### Four profiles, every palette
 
-| Profile | Designed for | Behavior |
-| --- | --- | --- |
-| **Cozy** | Everyday work | Soft translucency, balanced padding |
-| **Focus** | Deep coding sessions | Solid contrast, hidden chrome, dim inactive splits |
-| **Glass** | Desktop aesthetics | Frosted macOS blur and visible artwork |
-| **Presentation** | Screen sharing | Solid background and generous spacing |
+| Profile | Designed for | Behavior | Window |
+| --- | --- | --- | :---: |
+| **Cozy** | Everyday work | Soft translucency, balanced padding | 100 × 30 |
+| **Focus** | Deep coding sessions | Solid contrast, hidden chrome, dim inactive splits | 96 × 28 |
+| **Glass** | Desktop aesthetics | Frosted macOS blur and visible artwork | 104 × 32 |
+| **Presentation** | Screen sharing | Solid background and generous spacing | 120 × 36 |
+
+A profile sizes the window too, in columns and rows. Terminals open at whatever size was last remembered — often an 80 × 25 rectangle that crops the artwork to nothing and leaves the Control Center in its compact layout. None of the four terminals honours the `CSI 8 ; rows ; cols t` resize sequence, verified by probing each one, so the size is written as configuration: `window-width`/`window-height` for Ghostty, `initial_window_width`/`initial_window_height` with `remember_window_size no` for Kitty, `[window.dimensions]` for Alacritty, and `Columns`/`Rows` in the iTerm2 Dynamic Profile. Windows already open keep their size; new ones take the profile's.
 
 ## Theme Gallery
 

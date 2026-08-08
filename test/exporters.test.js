@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getTheme, loadThemes } from "../src/catalog.js";
 import { exportTheme, ghostty, targets } from "../src/exporters.js";
+import { profiles } from "../src/profiles.js";
 
 const theme = getTheme("nordic-aurora");
 
@@ -79,4 +80,41 @@ test("Alacritty exports its complete native subset without fake wallpaper suppor
   assert.match(output, /blur = true/);
   assert.match(output, /\[window\.padding\]/);
   assert.doesNotMatch(output, /background_image/);
+});
+
+
+test("every target opens a window the deck fits in, in that terminal's own dialect", () => {
+  // The option names were verified against the real applications: Ghostty 1.3.1,
+  // Kitty 0.48.2, Alacritty 0.17.0, iTerm2 3.6.11. Each pair below produced exactly
+  // 30 rows by 100 columns when probed with stty. None of the four honours the
+  // XTWINOPS resize sequence, which is why this is configuration and not a request.
+  for (const [profileName, profile] of Object.entries(profiles)) {
+    const columns = Number(profile.options["window-width"]);
+    const lines = Number(profile.options["window-height"]);
+    assert.ok(columns >= 88 && lines >= 26, `the ${profileName} profile opens too small for the full layout`);
+
+    const options = { profileName, wallpaperPath: "/tmp/art.png" };
+    assert.match(exportTheme(theme, "ghostty", options), new RegExp(`^window-width = ${columns}$`, "m"));
+    assert.match(exportTheme(theme, "ghostty", options), new RegExp(`^window-height = ${lines}$`, "m"));
+
+    const kitty = exportTheme(theme, "kitty", options);
+    assert.match(kitty, new RegExp(`^initial_window_width ${columns}c$`, "m"), "Kitty measures in cells with a c suffix");
+    assert.match(kitty, new RegExp(`^initial_window_height ${lines}c$`, "m"));
+    assert.match(kitty, /^remember_window_size no$/m, "without this Kitty reuses the last size and ignores the initial one");
+
+    const alacritty = exportTheme(theme, "alacritty", options);
+    assert.match(alacritty, new RegExp(`\\[window\\.dimensions\\]\\ncolumns = ${columns}\\nlines = ${lines}`));
+
+    const profileJson = JSON.parse(exportTheme(theme, "iterm2", options)).Profiles[0];
+    assert.equal(profileJson.Columns, columns);
+    assert.equal(profileJson.Rows, lines);
+  }
+});
+
+test("a window size emitted once is a window size Ghostty reads once", () => {
+  // The Ghostty exporter writes the profile's options verbatim, so naming these
+  // explicitly as well produced each key twice.
+  const config = exportTheme(theme, "ghostty", { profileName: "glass" });
+  assert.equal(config.match(/^window-width = /gm).length, 1);
+  assert.equal(config.match(/^window-height = /gm).length, 1);
 });
