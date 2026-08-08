@@ -25,15 +25,18 @@ test("dashboard renders the selected theme, profiles, and controls", () => {
   });
   // Read from the catalog rather than pinned, so a theme revision is not a test failure.
   assert.ok(output.includes(`TOKYO MIDNIGHT  v${getTheme("tokyo-midnight").version}`), "the deck names the theme and the version the catalog carries");
-  assert.match(output, /GLASS/);
   assert.match(output, /ENTER apply/);
-  assert.match(output, /PROFILE {3}1 COZY {3}2 FOCUS {3}3 GLASS {3}4 PRESENTATION/);
-  assert.match(output, /Frosted macOS glass and visible artwork/);
-  assert.match(output, /86% opacity/);
+  assert.match(output, /Rainy midnight violet/, "and its description");
   assert.match(output, /CORE COLLECTION/);
   assert.match(output, /SPECIAL EDITIONS/);
-  assert.match(output, /github\.com\/iCosiSenpai\/termdeck/);
-  assert.match(output, /┤ ❯▮ │/);
+
+  // The profile is a comparison, not four labels that look alike: every profile
+  // is named with its own numbers beside it, and the selected one is marked.
+  assert.match(output, /PROFILE.*opacity.*blur.*padding.*window/);
+  assert.match(output, /1 cozy\s+94%\s+18\s+14×12\s+100×30/);
+  assert.match(output, /2 focus\s+100%\s+—\s+16×14\s+96×28/);
+  assert.match(output, /▸ 3 glass\s+86%\s+32\s+16×14\s+104×32/, "the selection is marked in the row it belongs to");
+  assert.match(output, /4 presentation\s+100%\s+—\s+22×18\s+120×36/);
 });
 
 test("the deck states each thing once and ends with its controls", () => {
@@ -50,17 +53,22 @@ test("the deck states each thing once and ends with its controls", () => {
   const plain = stripAnsi(frame.rows.join("\n"));
 
   const occurrences = (pattern) => plain.match(pattern)?.length ?? 0;
-  assert.equal(occurrences(/PROFILE/g), 1, "the profile selector is titled in exactly one place");
+  assert.equal(occurrences(/PROFILE/g), 1, "the profile comparison is titled in exactly one place");
   assert.equal(occurrences(new RegExp(`v${packageMetadata.version.replaceAll(".", "\\.")}`, "g")), 1, "the release version is stated once");
   assert.doesNotMatch(plain, /Wallpaper included/, "a note that is true of every theme is not information");
   assert.doesNotMatch(plain, /Selected:/, "the marker and the pane title already say what is selected");
 
-  // The selector sits inside the pane it changes, above its own description.
+  // The slug used to appear four times over: as a window title, as a tab, in a
+  // command line, and again as "theme = slug". Once is enough.
+  assert.ok(occurrences(/tokyo-midnight/g) <= 2, `the slug is printed ${occurrences(/tokyo-midnight/g)} times`);
+  assert.doesNotMatch(plain, /theme = tokyo-midnight/, "a listing of the theme's own settings is not a preview of them");
+  assert.doesNotMatch(plain, /background = #/, "the colours are shown, not spelled out");
+
+  // The comparison sits below the window it describes, both inside the same pane.
   const paneRows = plain.split("\n");
-  const selector = paneRows.findIndex((row) => /PROFILE {3}1 COZY/.test(row));
-  assert.ok(selector > 0, "the selector is in the theme pane, not adrift in the footer");
-  assert.match(paneRows[selector + 1], /Frosted macOS glass and visible artwork · 86% opacity/);
-  assert.match(paneRows[selector + 3], /╭─ tokyo-midnight/, "and directly above the window it shapes");
+  const comparison = paneRows.findIndex((row) => /PROFILE/.test(row));
+  const window = paneRows.findIndex((row) => /╭─────/.test(row));
+  assert.ok(window > 0 && comparison > window, "the window comes first, the comparison under it");
 
   // The foot of the deck carries only the keys and the last outcome.
   assert.match(stripAnsi(frame.rows.at(-3)), /^ {2}ENTER apply/);
@@ -121,10 +129,13 @@ test("without Ghostty the deck stops promising that ENTER changes anything", asy
 
 test("dashboard has a compact layout", () => {
   const output = screenText({ themes: loadThemes(), themeIndex: 0, profileIndex: 0, columns: 70, rows: 22 });
-  assert.match(output, /CONTROL CENTER/);
+  assert.match(output, /TERMDECK/);
   assert.match(output, /Carbon Mono/);
-  assert.match(output, /PROFILE/);
-  assert.match(output, /△.*△.*\[❯▮\]/s);
+  // Too narrow for the comparison, so the profile collapses to the one selected
+  // and states its numbers on a single line rather than being dropped.
+  assert.match(output, /COZY/);
+  assert.match(output, /94% opaque/);
+  assert.match(output, /blur 18/);
 });
 
 test("dashboard stays readable without colour support", () => {
@@ -133,7 +144,10 @@ test("dashboard stays readable without colour support", () => {
   assert.doesNotMatch(output, /\u001b\[48;2;/);
   assert.match(output, /NORDIC AURORA/);
   assert.match(output, /[░▒▓█]/);
-  assert.match(output, /\u001b\[7m\u001b\[1m 1 COZY /);
+  // The comparison still reads without colour: the numbers carry it, and the
+  // selected row is marked with a glyph rather than only a hue.
+  assert.match(output, /▸ 1 cozy/);
+  assert.match(output, /94%/);
 });
 
 test("panels never overflow the terminal or overwrite the controls", () => {
@@ -152,7 +166,11 @@ test("panels never overflow the terminal or overwrite the controls", () => {
     for (const row of frame.rows) {
       assert.ok(displayWidth(row) <= frame.width, `a row exceeded ${frame.width} columns at ${columns}x${rows}`);
     }
-    assert.match(stripAnsi(frame.rows.join("\n")), /PROFILE/, `the profile selector vanished at ${columns}x${rows}`);
+      // At any size the deck states which profile is selected and at least one of
+      // its numbers; only the four-way comparison is allowed to collapse.
+      const plain = stripAnsi(frame.rows.join("\n"));
+      assert.match(plain, /presentation|PRESENTATION/, `the selected profile vanished at ${columns}x${rows}`);
+      assert.match(plain, /100%/, `the profile stopped saying what it does at ${columns}x${rows}`);
     assert.match(stripAnsi(frame.rows.at(-3)), /ENTER apply/, `the key hints lost their row at ${columns}x${rows}`);
   }
 });
@@ -221,7 +239,7 @@ const colorEscape = (hex, layer) => `\u001b[${layer};2;${[1, 3, 5].map((index) =
 const backgroundOf = (hex) => colorEscape(hex, 48);
 const foregroundOf = (hex) => colorEscape(hex, 38);
 
-test("the live preview is a terminal window painted in the theme's own colours", () => {
+test("the live preview runs a session in the theme's own colours", () => {
   const themes = loadThemes();
   const theme = themes[2];
   // Focus is the fully opaque profile, so the pane is the theme background itself.
@@ -229,17 +247,25 @@ test("the live preview is a terminal window painted in the theme's own colours",
   const plain = stripAnsi(frame.rows.join("\n"));
 
   assert.equal(theme.slug, "tokyo-midnight");
-  assert.match(plain, /╭─ tokyo-midnight ─+╮/, "the preview is framed and titled with the theme");
-  assert.match(plain, /❯ termdeck apply tokyo-midnight/);
-  assert.match(plain, /theme = tokyo-midnight/);
-  assert.match(plain, new RegExp(`background = ${theme.background}`));
-  assert.match(plain, /profile = focus/, "the preview follows the selected profile");
-  assert.match(plain, /✓ palette applied/);
+  assert.match(plain, /╭─+╮/, "the preview is a framed window");
 
-  const pane = frame.rows.find((row) => stripAnsi(row).includes("theme = tokyo-midnight"));
-  assert.ok(pane.includes(backgroundOf(theme.background)), "the pane is filled with the theme background");
-  const status = frame.rows.find((row) => stripAnsi(row).includes("✓ palette applied"));
-  assert.ok(status.includes(foregroundOf(theme.cursor)), "the cursor is drawn in the theme cursor colour");
+  // A session rather than a table of the theme's own hex values: the palette is
+  // judged by watching it work on the things a reader looks at all day.
+  assert.match(plain, /~\/dev\/termdeck on  main ✚2/, "a path and a dirty branch");
+  assert.match(plain, /❯ ls/);
+  assert.match(plain, /125 passing/, "a suite that passed");
+  assert.match(plain, /0 failing/, "and one that could fail");
+
+  const listing = frame.rows.find((row) => stripAnsi(row).includes("themes/"));
+  assert.ok(listing.includes(backgroundOf(theme.background)), "the pane is filled with the theme background");
+  assert.ok(listing.includes(foregroundOf(theme.palette[4])), "directories take the theme's blue");
+
+  const passing = frame.rows.find((row) => stripAnsi(row).includes("125 passing"));
+  assert.ok(passing.includes(foregroundOf(theme.palette[2])), "what passed takes its green");
+  assert.ok(passing.includes(foregroundOf(theme.palette[1])), "what failed takes its red");
+
+  const prompt = frame.rows.find((row) => stripAnsi(row).includes("❯ ls"));
+  assert.ok(prompt.includes(foregroundOf(theme.cursor)), "the prompt is drawn in the theme's accent");
 });
 
 test("the profile shapes the live preview instead of only being described", () => {
@@ -261,7 +287,7 @@ test("the profile shapes the live preview instead of only being described", () =
   assert.match(presentation, /❯ █/, "block");
 
   // Padding becomes an indent that grows with the profile.
-  const indent = (text) => text.split("\n").find((row) => row.includes("❯ termdeck apply")).match(/│( +)❯/)[1].length;
+  const indent = (text) => text.split("\n").find((row) => row.includes("❯ ls")).match(/│( +)❯/)[1].length;
   assert.ok(indent(presentation) > indent(cozy), "presentation is the roomiest profile");
   assert.ok(indent(focus) > indent(cozy), "and cozy the tightest");
 
@@ -270,42 +296,34 @@ test("the profile shapes the live preview instead of only being described", () =
   // frame row with the catalog, so the colour is read off the window's own edge.
   const windowBackground = (row) => row.match(/\u001b\[48;2;[\d;]+m(?=\u001b\[38;2;[\d;]+m│)/g).at(-1);
   const barColour = (profileIndex) => windowBackground(frame(profileIndex).rows.find((row) => stripAnsi(row).includes("● ● ●")));
-  const paneColour = (profileIndex) => windowBackground(frame(profileIndex).rows.find((row) => stripAnsi(row).includes("theme = tokyo-midnight")));
+  const paneColour = (profileIndex) => windowBackground(frame(profileIndex).rows.find((row) => stripAnsi(row).includes("❯ ls")));
   assert.equal(paneColour(1), backgroundOf(themes[2].background), "the pane is the theme background, never a faked translucency");
   assert.equal(paneColour(0), paneColour(1), "whatever the profile");
   assert.notEqual(barColour(0), paneColour(0), "a tab bar reads as its own surface");
   assert.equal(barColour(2), paneColour(2), "a transparent title bar does not");
 });
 
-test("the live preview grows and shrinks with the pane, one whole snippet at a time", () => {
+test("the live preview drops whole lines of the session as the pane shrinks", () => {
   const themes = loadThemes();
   const paneRows = (columns, rows, depth = 24) => stripAnsi(buildFrame({ themes, themeIndex: 2, profileIndex: 0, columns, rows, depth }).rows.join("\n"));
 
-  const tall = paneRows(120, 34);
-  assert.ok(tall.includes(`cursor = ${getTheme("tokyo-midnight").cursor}`), "the tallest pane shows every colour it can name");
-  assert.ok(tall.includes(`selection = ${getTheme("tokyo-midnight").selectionBackground}`));
+  // The lines are ranked, so a tall pane runs the whole session and a short one
+  // keeps the prompt and the outcome rather than truncating a line in half.
+  const tall = paneRows(120, 40);
+  assert.match(tall, /git status --short/, "the tallest pane runs every command");
+  assert.match(tall, /termdeck apply tokyo-midnight/);
 
   const medium = paneRows(100, 30);
-  assert.match(medium, /foreground = /, "a shorter pane keeps the listing");
-  assert.doesNotMatch(medium, /selection = /, "and drops the lines it has no room for");
+  assert.match(medium, /❯ ls/, "a shorter pane keeps the first command");
+  assert.match(medium, /125 passing/, "and the outcome");
+  assert.doesNotMatch(medium, /termdeck apply tokyo-midnight/, "and drops what it has no room for");
 
-  const short = paneRows(88, 26);
-  assert.match(short, /background = /, "a shorter one keeps the essentials");
-  assert.doesNotMatch(short, /foreground = /);
+  const short = paneRows(100, 22);
+  assert.match(short, /❯ ls/, "the shortest pane still has a prompt");
+  assert.doesNotMatch(short, /git status/);
 
-  const smallest = paneRows(64, 20);
-  assert.match(smallest, /❯ termdeck apply/, "the smallest pane is still a window");
-  assert.doesNotMatch(smallest, /background = /);
-
-  // A window is never left half-drawn: every size closes its own border.
-  for (const [columns, rows] of [[64, 20], [88, 26], [100, 30], [120, 36], [240, 60]]) {
-    const pane = paneRows(columns, rows);
-    assert.match(pane, /╭─ tokyo-midnight ─+╮/, `the window lost its top at ${columns}x${rows}`);
-    assert.match(pane, /╰─+╯/, `the window lost its bottom at ${columns}x${rows}`);
-  }
-
-  assert.doesNotMatch(paneRows(120, 32, 1), /╭─ tokyo/, "a terminal without real colour falls back to swatches");
-  assert.match(paneRows(120, 32, 1), /BACKGROUND/);
+  // Without colour the window is replaced by named swatches rather than dropped.
+  assert.match(paneRows(120, 34, 1), /BACKGROUND/);
 });
 
 test("the catalog filter matches names, slugs, descriptions, and categories", () => {

@@ -5,13 +5,11 @@ import { writeThemeExport } from "./export-package.js";
 import { applyGhostty, detectGhostty, readState, reloadGhostty, resolvePaths, validateGhosttyConfig } from "./ghostty.js";
 import { getProfile, profiles } from "./profiles.js";
 import { dismissUpdate } from "./updates.js";
-import { createPalette, blend, crop, detectDepth, displayWidth, pad, tokens } from "./ui/ansi.js";
+import { createPalette, blend, crop, detectDepth, displayWidth, pad } from "./ui/ansi.js";
 import { composeRow, windowList } from "./ui/layout.js";
+import { sessionGroups } from "./ui/session.js";
 import { readGreetingConfig, renderGreeting, repaintForTheme } from "./greeting.js";
 import { createScreen } from "./ui/screen.js";
-
-const REPOSITORY = "github.com/iCosiSenpai/termdeck";
-const AUTHOR = "iCosiSenpai";
 
 /**
  * Every binding, declared once. The footer renders the entries that carry a
@@ -51,47 +49,86 @@ export function filterThemes(themes, query) {
   return themes.filter((theme) => `${theme.name} ${theme.slug} ${theme.description} ${theme.category}`.toLowerCase().includes(needle));
 }
 
-function logo(palette, compact = false) {
-  const { bold, dim, reset, cyan, mint, violet, white } = palette;
-  if (compact) return [`${violet}△${mint}△${cyan}[❯▮]${reset}  ${bold}${cyan}TERM${white}DECK${reset}  ${dim}// CONTROL CENTER  v${packageMetadata.version}${reset}`];
-  return [
-    ` ${violet}╭────╮${reset}  ${cyan}${bold}╺┳╸┏━╸┏━┓┏┳┓${white}  ╺┳┓┏━╸┏━╷╻┏${reset}`,
-    `${mint}╭${cyan}┤ ❯▮ │${reset}  ${cyan}${bold} ┃ ┣╸ ┣┳┛┃┃┃${white}   ┃┃┣╸ ┃  ┣┻┓${reset}`,
-    `${mint}╰${cyan}┴────╯${reset}  ${cyan}${bold} ╹ ┗━╸╹┗╸╹ ╹${white}  ╺┻┛┗━╸┗━╸╹ ╹${reset}  ${dim}CONTROL CENTER  v${packageMetadata.version}${reset}`,
-  ];
+/**
+ * One row. The deck's own name in four rows of block art was the largest thing on
+ * screen and the least useful: a reader who opened Termdeck knows what they
+ * opened. What they do not know is what is currently applied, so that goes here.
+ */
+function header(palette, width, { active, ghostty }) {
+  const { bold, dim, reset, white } = palette;
+  const left = `${bold}${white}TERMDECK${reset}${dim}  v${packageMetadata.version}${reset}`;
+  if (!active?.theme) {
+    const right = ghostty ? `${dim}nothing applied${reset}` : `${dim}Ghostty not installed${reset}`;
+    return composeRow(width, [
+      { column: 1, value: left },
+      { column: Math.max(1, width - displayWidth(stripStyles(right))), value: right },
+    ]);
+  }
+  const label = `${active.theme} · ${active.profile || "cozy"}`;
+  const right = `${palette.mint}●${reset} ${dim}applied${reset}  ${white}${label}${reset}`;
+  return composeRow(width, [
+    { column: 1, value: left },
+    { column: Math.max(1, width - displayWidth(stripStyles(right)) + 1), value: right },
+  ]);
+}
+
+const stripStyles = (value) => value.replace(/\u001b\[[0-9;]*m/g, "");
+
+/** What each profile actually sets, in the units the reader will see. */
+function profileValues(profile) {
+  const options = profile.options;
+  const blur = options["background-blur"];
+  return {
+    opacity: `${Math.round(Number(options["background-opacity"]) * 100)}%`,
+    blur: blur === "false" || blur === false ? "—" : String(blur),
+    padding: `${options["window-padding-x"]}×${options["window-padding-y"]}`,
+    window: `${options["window-width"]}×${options["window-height"]}`,
+  };
 }
 
 /**
- * The four profiles as numbered chips. When the pane cannot hold every name only
- * the selected chip is spelled out, so the selector never loses an option to a
- * crop and the numbers keep working.
+ * The four profiles side by side, as a comparison rather than four labels that
+ * look alike.
+ *
+ * A row reading "1 COZY 2 FOCUS 3 GLASS 4 PRESENTATION" tells a reader the names
+ * of things they already know the names of, and nothing about how they differ —
+ * which is the only question the selector exists to answer. This answers it once,
+ * permanently, with the selected column standing out from the other three.
  */
-function profileBar(palette, selected, width) {
-  const { bold, reset, ink, invert, muted, panel } = palette;
+function profileMatrix({ palette, profileIndex, width, compact }) {
+  const { bold, dim, muted, reset } = palette;
   const names = Object.keys(profiles);
-  const label = `${muted}${bold}PROFILE${reset}  `;
-  const full = names.map((name, index) => ` ${index + 1} ${name.toUpperCase()} `);
-  const spelled = displayWidth(full.join(" ")) <= width - 9;
-  const chips = full.map((label, index) => {
-    const text = spelled || index === selected ? label : ` ${index + 1} `;
-    if (index !== selected) return `${panel}${muted}${text}${reset}`;
-    const highlight = palette.colored ? `${palette.bg(tokens.cyan)}${ink}` : invert;
-    return `${highlight}${bold}${text}${reset}`;
-  });
-  return `${label}${chips.join(" ")}`;
-}
+  const selected = names[profileIndex];
 
-/** What the highlighted chip actually does, on the row beneath it. */
-function profileDetail(palette, profile, width) {
-  const { dim, reset, white } = palette;
-  return crop(`${white}${profile.label}${reset}${dim} · ${profileEffects(profile)}${reset}`, width);
-}
+  if (compact) {
+    const values = profileValues(profiles[selected]);
+    const parts = [`${values.opacity} opaque`, values.blur === "—" ? "no blur" : `blur ${values.blur}`, `${values.padding} pad`, `${values.window} window`];
+    return [`${bold}${palette.mint}${selected.toUpperCase()}${reset}${dim}  ${crop(parts.join(" · "), Math.max(10, width - selected.length - 4))}${reset}`];
+  }
 
-function profileEffects(profile) {
-  const options = profile.options;
-  const opacity = Math.round(Number(options["background-opacity"]) * 100);
-  const blur = options["background-blur"] === "false" ? "no blur" : `${options["background-blur"]}px blur`;
-  return `${opacity}% opacity · ${blur} · ${options["window-padding-x"]}×${options["window-padding-y"]} padding · ${options["cursor-style"]} cursor`;
+  const columns = [
+    { head: "opacity", pick: (values) => values.opacity },
+    { head: "blur", pick: (values) => values.blur },
+    { head: "padding", pick: (values) => values.padding },
+    { head: "window", pick: (values) => values.window },
+  ];
+  const nameWidth = Math.max(...names.map((name, index) => displayWidth(`${index + 1} ${name}`))) + 2;
+  const columnWidth = Math.max(8, Math.floor((width - nameWidth - 2) / columns.length));
+  const right = (value, style) => " ".repeat(Math.max(0, columnWidth - displayWidth(value))) + style + value + reset;
+
+  return [
+    `${muted}${pad("PROFILE", nameWidth + 2)}${columns.map((column) => right(column.head, muted)).join("")}${reset}`,
+    ...names.map((name, index) => {
+      const isSelected = name === selected;
+      const values = profileValues(profiles[name]);
+      const style = isSelected ? `${bold}${palette.mint}` : dim;
+      // The label is assembled before it is styled, so the row reads as one
+      // string with the escapes outside it — a terminal with no colour still
+      // shows which profile is selected.
+      const label = `${isSelected ? "▸" : " "} ${pad(`${index + 1} ${name}`, nameWidth)}`;
+      return `${style}${label}${reset}${columns.map((column) => right(column.pick(values), style)).join("")}`;
+    }),
+  ];
 }
 
 function keyHints(palette, list, compact, hasUpdate = false) {
@@ -108,7 +145,7 @@ function keyHints(palette, list, compact, hasUpdate = false) {
  * red slots look alike in every theme and told the reader nothing.
  */
 function signature(theme, palette, narrow) {
-  const cells = narrow ? [3, 2] : [4, 3, 3];
+  const cells = narrow ? [2, 2] : [3, 2, 2];
   return [theme.cursor, theme.palette[10], theme.palette[13]]
     .slice(0, cells.length)
     .map((color, index) => palette.swatch(color, cells[index]))
@@ -116,7 +153,7 @@ function signature(theme, palette, narrow) {
 }
 
 /** Columns `signature` occupies, so the name beside it can claim the rest. */
-const signatureWidth = (narrow) => (narrow ? 5 : 10);
+const signatureWidth = (narrow) => (narrow ? 4 : 7);
 
 /**
  * The theme catalog, windowed to the rows it was given so it can never grow into
@@ -179,87 +216,64 @@ function profileChrome(profile, rows) {
 }
 
 /**
- * A miniature terminal window painted with the theme's own colours and shaped by
- * the selected profile: the spacing is its padding, the block is its cursor style,
- * and the title bar appears — as a tab strip, as bare window buttons, or not at
- * all — exactly as the profile asks. Changing either selection changes this
- * window, so neither is judged from a description alone.
+ * A miniature terminal window painted in the theme's own colours and shaped by
+ * the selected profile: the indent is its padding, the block is its cursor style,
+ * and the title bar appears as a tab strip, as bare window buttons, or not at all,
+ * exactly as the profile asks. Changing either selection changes this window, so
+ * neither is judged from a description alone.
  *
- * Opacity and blur are deliberately not faked: a terminal cannot be translucent
- * inside another terminal, and every theme background is already nearly the
- * colour of the deck behind it. Those two stay stated as numbers.
+ * Inside it runs a session rather than a list of the theme's own hex values. A
+ * palette is judged by watching it work, and the numbers were already written
+ * twice elsewhere on the screen.
  *
- * `rows` includes both borders. Content lines are tagged with a priority and the
- * lowest ones are dropped first, so the window is always exactly the height it
- * was asked for.
+ * Opacity and blur are stated rather than faked: a terminal cannot be translucent
+ * inside another terminal.
  */
-function previewPanel({ theme, palette, profile, profileName, width, rows }) {
+function stageWindow({ theme, palette, profile, width, rows, blink = true }) {
   const chrome = profileChrome(profile, rows);
   const background = palette.bg(theme.background);
   const border = palette.fg(theme.palette[8]);
-  const text = palette.fg(theme.foreground);
-  const key = palette.fg(theme.palette[4]);
-  const value = palette.fg(theme.palette[3]);
-  const accent = palette.fg(theme.palette[6]);
-  const ok = palette.fg(theme.palette[2]);
   const inner = Math.max(4, width - 4);
   const indent = " ".repeat(Math.min(chrome.padX, Math.max(0, inner - 8)));
-  const raw = (...parts) => `${background}${border}│ ${pad(parts.join(""), inner)}${border} │${palette.reset}`;
-  const line = (...parts) => raw(indent, ...parts);
-  const setting = (name, shown) => line(`${key}${name} ${border}= ${shown}`);
-  const swatchRow = (colors) => line(colors.map((color) => palette.swatch(color, 3)).join(""), background);
+  const raw = (value) => `${background}${border}│ ${pad(value, inner)}${border} │${palette.reset}`;
 
-  const script = [
-    [1, line(`${palette.fg(theme.cursor)}❯ ${text}termdeck apply ${value}${theme.slug}`)],
-    [4, raw("")],
-    [1, setting("theme", `${value}${theme.slug}`)],
-    [2, setting("profile", `${value}${profileName}`)],
-    [3, setting("background", `${accent}${theme.background}`)],
-    [5, setting("foreground", `${accent}${theme.foreground}`)],
-    [6, setting("cursor", `${accent}${theme.cursor}`)],
-    [7, setting("selection", `${accent}${theme.selectionBackground}`)],
-    [9, raw("")],
-    [8, swatchRow(theme.palette.slice(0, 8))],
-    [8, swatchRow(theme.palette.slice(8))],
-    [9, raw("")],
-    [1, line(`${ok}✓ palette applied  ${palette.fg(theme.cursor)}❯ ${chrome.cursor}`)],
-  ];
+  const groups = sessionGroups({ theme, palette, cursor: chrome.cursor, showCursor: blink });
 
   // A tab bar is a surface of its own, so it sits a shade above the pane; a
   // transparent title bar keeps the pane's own colour behind its buttons.
   const barBackground = chrome.tabs ? palette.bg(blend(theme.background, theme.foreground, 0.1)) : background;
+  const tab = chrome.tabs ? `${border}   ▏${palette.fg(theme.foreground)} ${theme.slug} ${border}▏` : "";
   const titleBar = chrome.titlebar
-    ? [`${barBackground}${border}│ ${pad(`${palette.fg(theme.palette[1])}●${palette.fg(theme.palette[3])} ●${palette.fg(theme.palette[2])} ●${chrome.tabs ? `${border}   ▏${palette.fg(theme.foreground)} ${theme.slug} ${border}▏` : ""}`, inner)}${border} │${palette.reset}`]
+    ? [`${barBackground}${border}│ ${pad(`${palette.fg(theme.palette[1])}●${palette.fg(theme.palette[3])} ●${palette.fg(theme.palette[2])} ●${tab}`, inner)}${border} │${palette.reset}`]
     : [];
   const spacing = new Array(chrome.padY).fill(raw(""));
   const available = Math.max(0, rows - 2 - titleBar.length - spacing.length * 2);
 
-  // Keep the highest-priority lines, then restore their written order, so the
-  // snippet reads top to bottom whatever height it ended up with.
-  const body = script
-    .map(([priority, row], index) => ({ priority, row, index }))
-    .sort((left, right) => left.priority - right.priority || left.index - right.index)
-    .slice(0, available)
+  // Whole groups are admitted in rank order until the next one would not fit, then
+  // the survivors are put back in the order they were written. A command whose
+  // output had to be dropped is not shown at all.
+  const ordered = groups.map((group, index) => ({ ...group, index })).sort((left, right) => left.rank - right.rank || left.index - right.index);
+  const kept = [];
+  let used = 0;
+  for (const group of ordered) {
+    if (used + group.lines.length > available) continue;
+    kept.push(group);
+    used += group.lines.length;
+  }
+  const body = kept
     .sort((left, right) => left.index - right.index)
-    .map((entry) => entry.row);
+    .flatMap((group) => group.lines)
+    .map((value) => raw(`${indent}${value}`));
   while (body.length < available) body.push(raw(""));
 
-  const title = ` ${theme.slug} `;
   return [
-    `${background}${border}╭─${palette.fg(theme.palette[14])}${title}${border}${"─".repeat(Math.max(0, width - 3 - displayWidth(title)))}╮${palette.reset}`,
+    `${background}${border}╭${"─".repeat(Math.max(0, width - 2))}╮${palette.reset}`,
     ...titleBar,
     ...spacing,
     ...body,
     ...spacing,
     `${background}${border}╰${"─".repeat(Math.max(0, width - 2))}╯${palette.reset}`,
   ];
-}
-
-/** The palette in one row: sixteen ANSI slots, normal group then bright group. */
-function paletteStrip(theme, palette, width) {
-  const cell = width >= 60 ? 3 : 2;
-  const group = (colors) => colors.map((color) => palette.swatch(color, cell)).join("");
-  return `${group(theme.palette.slice(0, 8))} ${group(theme.palette.slice(8))}`;
 }
 
 function swatchRows(theme, palette, compact) {
@@ -275,46 +289,48 @@ function swatchRows(theme, palette, compact) {
  * Shows the live window when the terminal can render it and the pane has room,
  * and falls back to plain swatches otherwise.
  */
-function showcase({ theme, palette, profile, profileName, width, budget, compact }) {
-  if (palette.depth >= 8 && width >= 30 && budget >= 5) {
-    return previewPanel({ theme, palette, profile, profileName, width: Math.min(width, 72), rows: Math.min(17, budget) });
-  }
-  if (budget >= 3) return swatchRows(theme, palette, compact);
-  return [];
-}
-
 /**
- * The selection, described. The theme owns the top of this pane, the profile
- * selector sits in the middle, and the window beneath them belongs to both: it is
- * painted in the theme's colours and shaped by the profile's chrome, so either
- * selection can be judged by looking rather than by reading a description.
+ * The right half of the deck, in reading order: what this theme is, what it looks
+ * like, and how the four profiles differ.
  *
- * When the pane has rows to spare it also names the file Enter would rewrite, so
- * the deck never changes a configuration the reader has not seen the path of.
+ * Each thing appears once. The slug used to be printed four times over — in the
+ * window title, in its tab, in a command line, and again as `theme = slug` — and
+ * the hex values were listed in the one place a reader could already see the
+ * colours themselves.
  */
-function detailPanel({ theme, palette, profile, profileName, profileIndex, width, height, compact, destination, ghostty = true }) {
+function stagePanel({ theme, palette, profile, profileIndex, width, height, compact, destination, ghostty = true, blink = true }) {
   const { bold, dim, gold, muted, reset } = palette;
-  const header = [
+
+  const title = [
     `${bold}${palette.fg(theme.cursor)}${crop(theme.name.toUpperCase(), width - 9)}${reset}  ${dim}v${theme.version}${reset}`,
     `${muted}${crop(theme.description, width)}${reset}`,
   ];
   if (theme.category === "special") {
-    // The description already names the property; the badge carries the credit
-    // that appears nowhere else in the deck.
     const holder = theme.provenance?.rightsHolder;
-    header.push(`${gold}◆ SPECIAL EDITION${reset}${holder ? `  ${dim}${crop(`© ${holder}`, Math.max(8, width - 20))}${reset}` : ""}`);
+    title.push(`${gold}◆ SPECIAL EDITION${reset}${holder ? `  ${dim}${crop(`© ${holder}`, Math.max(8, width - 20))}${reset}` : ""}`);
   }
-  if (palette.colored) header.push(paletteStrip(theme, palette, width));
 
-  const selector = [profileBar(palette, profileIndex, width), profileDetail(palette, profile, width)];
-  const budget = height - header.length - selector.length - 2;
-  const rows = [...header, "", ...selector, "", ...showcase({ theme, palette, profile, profileName, width, budget, compact })];
-  if (destination && height - rows.length >= 2) {
-    const suffix = `${dim} — unread without Ghostty${reset}`;
-    rows.push("", ghostty
+  const matrix = profileMatrix({ palette, profileIndex, width, compact });
+  const footer = [];
+  if (destination) {
+    footer.push(ghostty
       ? `${dim}ENTER writes ${crop(destination, Math.max(12, width - 13))}${reset}`
-      : `${gold}ENTER writes ${crop(destination, Math.max(12, width - 39))}${reset}${suffix}`);
+      : `${gold}ENTER writes ${crop(destination, Math.max(12, width - 39))}${reset}${dim} — unread without Ghostty${reset}`);
   }
+
+  // The window takes whatever the title, the comparison, and the footer leave,
+  // with a blank row between each block.
+  const spent = title.length + matrix.length + footer.length + 3;
+  const budget = Math.max(0, height - spent);
+
+  let stage = [];
+  if (palette.depth >= 8 && width >= 30 && budget >= 6) stage = stageWindow({ theme, palette, profile, width: Math.min(width, 76), rows: Math.min(17, budget), blink });
+  else if (budget >= 3) stage = swatchRows(theme, palette, compact);
+
+  const rows = [...title, "", ...stage];
+  while (rows.length < height - matrix.length - footer.length - 1) rows.push("");
+  rows.push(...matrix);
+  if (footer.length > 0) rows.push("", ...footer);
   return rows;
 }
 
@@ -442,7 +458,7 @@ function statusLine({ theme, active, message, ghostty = true, palette }) {
  * pure functions of the state, and the frame decides where they go, so a small
  * terminal drops content instead of drawing over the controls.
  */
-export function buildFrame({ themes, themeIndex, profileIndex, active, message, help = false, updates = null, showingUpdate = false, greeting = null, filter = "", filtering = false, destination = null, ghostty = true, columns = 100, rows = 30, depth = 24 }) {
+export function buildFrame({ themes, themeIndex, profileIndex, active, message, help = false, updates = null, showingUpdate = false, greeting = null, filter = "", filtering = false, destination = null, ghostty = true, columns = 100, rows = 30, depth = 24, blink = true }) {
   const palette = createPalette(depth);
   const { dim, muted, reset } = palette;
   const width = Math.max(64, columns);
@@ -456,19 +472,16 @@ export function buildFrame({ themes, themeIndex, profileIndex, active, message, 
   const profile = profiles[profileName];
 
   const margin = 3;
-  const gutter = 2;
-  const leftWidth = narrow ? 24 : 31;
-  const rightColumn = leftWidth + 5;
-  const leftPanelWidth = rightColumn - margin - gutter;
+  const gutter = 3;
+  const leftWidth = narrow ? 24 : 30;
+  const rightColumn = margin + leftWidth + gutter;
   const rightPanelWidth = Math.max(30, width - rightColumn - 2);
 
-  // Header and controls own a fixed number of rows; everything left over is the
-  // body. The profile selector lives inside the pane it changes, so the foot of
-  // the deck carries only the keys and the last outcome.
-  const logoLines = logo(palette, compact);
-  const creditsRow = 2 + logoLines.length;
-  const ruleRow = creditsRow + 1;
-  const bodyTop = ruleRow + 1;
+  // One row of header, one rule, one row of keys and one of status. Everything
+  // between them is the body, which is where a reader is actually looking.
+  const headerRow = 2;
+  const ruleRow = 3;
+  const bodyTop = 5;
   const keysRow = height - 2;
   const statusRow = height - 1;
   const bodyHeight = Math.max(1, keysRow - 1 - bodyTop);
@@ -478,18 +491,17 @@ export function buildFrame({ themes, themeIndex, profileIndex, active, message, 
     if (row >= 1 && row <= height) frame[row - 1] = composeRow(width, segments);
   };
 
-  logoLines.forEach((line, index) => { set(2 + index, [{ column: margin, value: line }]); });
-  set(creditsRow, [{ column: margin, value: `${dim}${crop(`${REPOSITORY}  ·  by ${AUTHOR}`, width - 6)}${reset}` }]);
+  set(headerRow, [{ column: margin, value: header(palette, width - margin - 1, { active, ghostty }) }]);
   set(ruleRow, [{ column: margin, value: `${muted}${"─".repeat(Math.max(20, width - 6))}${reset}` }]);
 
-  const catalogRows = catalogPanel({ themes, themeIndex, active, palette, width: leftPanelWidth, height: bodyHeight, narrow, filter, filtering });
-  const detailRows = theme
-    ? detailPanel({ theme, profile, profileName, profileIndex, palette, width: rightPanelWidth, height: bodyHeight, compact, destination, ghostty })
+  const catalogRows = catalogPanel({ themes, themeIndex, active, palette, width: leftWidth, height: bodyHeight, narrow, filter, filtering });
+  const stageRows = theme
+    ? stagePanel({ theme, profile, profileIndex, palette, width: rightPanelWidth, height: bodyHeight, compact, destination, ghostty, blink })
     : [`${muted}Nothing to preview.${reset}`, "", `${dim}Refine the filter or press Esc to clear it.${reset}`];
   for (let index = 0; index < bodyHeight; index += 1) {
     const segments = [];
     if (catalogRows[index]) segments.push({ column: margin, value: catalogRows[index] });
-    if (detailRows[index]) segments.push({ column: rightColumn, value: detailRows[index] });
+    if (stageRows[index]) segments.push({ column: rightColumn, value: stageRows[index] });
     if (segments.length > 0) set(bodyTop + index, segments);
   }
 

@@ -4,6 +4,14 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Control Center
+
+- **The deck is laid out again from the top.** Four rows of block art carrying the deck's own name were the largest thing on screen and told a reader who had just opened Termdeck what they had opened; the header is now one row, and it spends the space on what is actually applied. The repository line and the author credit are gone from a screen nobody opens to read them.
+- **The live preview runs a session instead of listing the theme's own hex values.** It used to print `theme = tokyo-midnight`, `background = #0A0B1A`, `cursor = …` — a table of numbers, in the one place on screen where the colours themselves were already visible, repeating what the pane above had said. It now runs a prompt, a listing, a dirty branch, a test suite that passes and one that could fail, so the palette is judged doing the work a reader looks at all day: blue for paths, green for what passed, red for what did not, yellow for what changed, magenta for the branch. Every colour is taken by ANSI slot, so the session shows what the terminal will really do with the sixteen slots the theme sets.
+  - A command and its output are one group and are kept or dropped together as the pane shrinks, because `❯ git status --short` printing nothing is a worse preview than not running it.
+- **The profile selector answers the question it exists to answer.** A row reading `PROFILE 1 COZY 2 FOCUS 3 GLASS 4 PRESENTATION` named four things a reader already knew the names of and said nothing about how they differ. The four are now a comparison — opacity, blur, padding, and window size, side by side, with the selected row marked — so the difference between Cozy and Glass is visible rather than described. Below 88 columns it collapses to the selected profile and its numbers rather than being dropped.
+- The theme slug appeared four times over: as a window title, as its tab, in a command line, and again as `theme = slug`. It appears once. The catalog's colour signature was also wide enough to truncate the names it was labelling, which is now the other way round.
+
 ### Themes
 
 - **All eight themes revised to 1.1.0.** Every background and every accent was reset so that no two themes read as the same theme, and carbon-mono's palette was lifted out of a defect. Nothing else moved: the sixteen slots keep the hues they were designed with, because those were chosen against the artwork sitting behind them, and rotating them is what detaches a theme from its own wallpaper.
