@@ -13,6 +13,7 @@ import {
   installers,
   isExclusive,
   readManifest,
+  syncInstalledTerminals,
   uninstallFromTerminal,
 } from "../src/terminals.js";
 
@@ -293,4 +294,56 @@ test("a terminal that reads one file has nothing to do with the whole catalog", 
   assert.equal(isExclusive("kitty"), true, "an include points at one file");
   assert.equal(isExclusive("alacritty"), true, "so does an import");
   assert.equal(isExclusive("iterm2"), false, "a Dynamic Profiles directory holds as many as you like");
+});
+
+
+test("sync re-installs exactly what the receipt records, and nothing else", () => {
+  const { env, remove } = sandbox();
+  installForTerminal({ theme, target: "iterm2", profileName: "glass", env, platform: "darwin", detect: present });
+  installForTerminal({ theme: getTheme("ember-forge"), target: "iterm2", profileName: "glass", env, platform: "darwin", detect: present });
+
+  const before = readManifest(env).iterm2.themes["tokyo-midnight"].installedAt;
+  const asked = [];
+  const results = syncInstalledTerminals({
+    env,
+    platform: "darwin",
+    detect: present,
+    themeFor: getTheme,
+    install: (request) => {
+      asked.push(`${request.target}:${request.theme.slug}:${request.profileName}`);
+      return installForTerminal({ ...request, detect: present });
+    },
+  });
+
+  assert.deepEqual(asked.sort(), ["iterm2:ember-forge:glass", "iterm2:tokyo-midnight:glass"], "every recorded theme, with the profile it was installed under");
+  assert.ok(results.every((item) => item.ok));
+  assert.notEqual(readManifest(env).iterm2.themes["tokyo-midnight"].installedAt, before, "and each was genuinely written again");
+
+  // A target nobody installed into is not a target sync touches.
+  assert.equal(results.some((item) => item.target === "kitty"), false);
+  remove();
+});
+
+test("sync reports a theme it can no longer install instead of skipping it quietly", () => {
+  const { env, remove } = sandbox();
+  installForTerminal({ theme, target: "kitty", env, platform: "linux", detect: present });
+
+  const results = syncInstalledTerminals({
+    env,
+    platform: "linux",
+    detect: present,
+    themeFor: () => { throw new Error('Unknown theme "tokyo-midnight"'); },
+  });
+
+  assert.equal(results.length, 1);
+  assert.equal(results[0].ok, false);
+  assert.match(results[0].reason, /Unknown theme/);
+  assert.equal(results[0].target, "kitty");
+  remove();
+});
+
+test("sync has nothing to do when nothing was installed", () => {
+  const { env, remove } = sandbox();
+  assert.deepEqual(syncInstalledTerminals({ env, platform: "darwin", detect: present, themeFor: getTheme }), []);
+  remove();
 });

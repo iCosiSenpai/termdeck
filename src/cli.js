@@ -6,9 +6,9 @@ import { getTheme, loadThemes, packageMetadata, pickRandomTheme } from "./catalo
 import { defaultOutput, targets } from "./exporters.js";
 import { writeThemeExport } from "./export-package.js";
 import { capabilityLabels, terminalCapabilities } from "./capabilities.js";
-import { applyGhostty, detectGhostty, ghosttyIcon, installGhosttyThemes, readState, reloadGhostty, resolvePaths, uninstallGhostty, uninstallGhosttyThemes, validateGhosttyConfig } from "./ghostty.js";
+import { applyGhostty, detectGhostty, ghosttyIcon, installGhosttyThemes, publishedGhosttyThemes, readState, reloadGhostty, resolvePaths, uninstallGhostty, uninstallGhosttyThemes, validateGhosttyConfig } from "./ghostty.js";
 import { getProfile, profiles } from "./profiles.js";
-import { installForTerminal, installTargets, installers, isExclusive, uninstallFromTerminal } from "./terminals.js";
+import { installForTerminal, installTargets, installers, isExclusive, syncInstalledTerminals, uninstallFromTerminal } from "./terminals.js";
 import { openDashboard } from "./dashboard.js";
 import { checkUpdates, refreshCommand, runUpgrade } from "./updates.js";
 import { createPalette, detectDepth } from "./ui/ansi.js";
@@ -49,6 +49,7 @@ Usage:
   termdeck status
   termdeck install <theme> --target ghostty|iterm2|kitty|alacritty [--profile NAME]
   termdeck install --all --target ghostty|iterm2
+  termdeck sync
   termdeck update [--yes]
   termdeck version
   termdeck doctor
@@ -58,6 +59,7 @@ Examples:
   termdeck apply tokyo-midnight --profile glass
   termdeck apply resonant-rover --profile cozy --font "JetBrainsMono Nerd Font"
   termdeck apply ember-forge --icon        # paint the macOS dock icon to match
+  termdeck sync                            # bring every terminal you installed into up to date
   termdeck install --all --target ghostty   # the whole catalog in Ghostty's own theme list
   termdeck export nordic-aurora --target kitty --profile glass`);
 }
@@ -379,8 +381,51 @@ export async function run(argv) {
       console.log(`${c.dim}Take it back with: termdeck uninstall --target ${target}${c.reset}`);
       break;
     }
-    case "update": await update(options); break;
-    case "version":
+    case "sync": {
+      const state = readState();
+      let touched = 0;
+
+      // Ghostty first, because it is the one Termdeck activates rather than offers,
+      // and re-applying it is how a changed profile reaches the window in front of
+      // the reader.
+      if (state?.theme) {
+        apply(state.theme, { profile: state.profile || "cozy" });
+        touched += 1;
+      }
+
+      const published = publishedGhosttyThemes();
+      if (published.length > 0) {
+        const result = installGhosttyThemes({ themes: loadThemes() });
+        console.log(`${c.green}✓${c.reset} Republished ${c.bold}${result.installed.length}${c.reset} themes to Ghostty's theme list.`);
+        touched += 1;
+      }
+
+      const synced = syncInstalledTerminals({ themeFor: getTheme });
+      const byTarget = new Map();
+      for (const item of synced) {
+        if (!byTarget.has(item.target)) byTarget.set(item.target, []);
+        byTarget.get(item.target).push(item);
+      }
+      for (const [target, items] of byTarget) {
+        const failed = items.filter((item) => !item.ok);
+        const name = terminalCapabilities[target]?.name || target;
+        if (failed.length === 0) {
+          const themes = items.map((item) => item.slug).join(", ");
+          console.log(`${c.green}✓${c.reset} ${c.bold}${name}${c.reset} ${c.dim}· ${items.length === 1 ? themes : `${items.length} themes`} · ${items[0].profileName} profile${c.reset}`);
+        } else {
+          for (const item of failed) console.log(`${c.red}✖${c.reset} ${name} · ${item.slug}: ${item.reason}`);
+        }
+        touched += 1;
+      }
+
+      if (touched === 0) {
+        console.log("Termdeck has nothing installed yet. Apply a theme to Ghostty, or install one into another terminal.");
+        break;
+      }
+      console.log(`\n${c.dim}Every terminal Termdeck has written into now carries the current output. Windows already open keep the size they were given; new ones take the profile's.${c.reset}`);
+      break;
+    }
+    case "update": await update(options); break;    case "version":
     case "--version":
     case "-v":
       console.log(`Termdeck v${packageMetadata.version}\nRelease: https://github.com/iCosiSenpai/termdeck/releases/tag/v${packageMetadata.version}\nRepository: https://github.com/iCosiSenpai/termdeck\nAuthor: https://github.com/iCosiSenpai`);

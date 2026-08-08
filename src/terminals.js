@@ -289,3 +289,44 @@ export function uninstallFromTerminal({ target, env = process.env }) {
   writeManifest(manifest, env);
   return { target, removed, wiring };
 }
+
+
+/**
+ * Re-installs everything the receipt records, so every terminal Termdeck has
+ * written into carries the current output rather than whatever version wrote it.
+ *
+ * The receipt is the source of truth: it already knows which terminal holds which
+ * theme under which profile, so a sync needs no arguments and cannot install
+ * somewhere the reader never asked for. A terminal that has since been uninstalled,
+ * or a theme that no longer exists in the catalog, is reported rather than skipped
+ * in silence — a sync that quietly did less than everything would be worse than
+ * one that failed.
+ */
+export function syncInstalledTerminals({
+  env = process.env,
+  platform = process.platform,
+  detect = detectTerminal,
+  install = installForTerminal,
+  themeFor,
+} = {}) {
+  const manifest = readManifest(env);
+  const results = [];
+
+  for (const target of installTargets) {
+    const entry = manifest[target];
+    if (!entry) continue;
+    // Snapshotted before the loop, because installing rewrites the receipt.
+    for (const [slug, installed] of Object.entries(entry.themes || {})) {
+      const profileName = installed.profile || "cozy";
+      try {
+        const theme = themeFor(slug);
+        const result = install({ theme, target, profileName, env, platform, detect });
+        results.push({ target, slug, profileName, ok: true, output: result.output });
+      } catch (error) {
+        results.push({ target, slug, profileName, ok: false, reason: error.message });
+      }
+    }
+  }
+
+  return results;
+}

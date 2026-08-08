@@ -223,8 +223,11 @@ termdeck install tokyo-midnight --target iterm2 --profile glass
 termdeck install ember-forge --target kitty
 termdeck install carbon-mono --target alacritty
 termdeck install --all --target iterm2      # every theme, for a terminal with a picker
+termdeck sync                               # bring every terminal you installed into up to date
 termdeck uninstall --target kitty
 ```
+
+`termdeck sync` needs no arguments: the receipt already records which terminal holds which theme under which profile, so it re-applies Ghostty, republishes the theme list if it was published, and re-installs every recorded theme. It is the one command to run after upgrading Termdeck, when a new version writes something the old one did not. A theme that no longer exists in the catalog is reported rather than skipped in silence.
 
 One verb, two halves: **install** makes a theme available to a terminal, **apply** activates it in Ghostty. `--all` installs the whole catalog, and is refused for Kitty and Alacritty because a single `include` or `import` can only point at one theme.
 

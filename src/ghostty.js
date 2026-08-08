@@ -240,6 +240,13 @@ export function uninstallGhosttyThemes(env = process.env) {
   return { directory, removed };
 }
 
+/** Which themes Termdeck has published to Ghostty's own theme list, if any. */
+export function publishedGhosttyThemes(env = process.env) {
+  const directory = ghosttyThemeDir(env);
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory).filter((name) => name.startsWith(THEME_PREFIX));
+}
+
 export function readState(env = process.env) {  const paths = resolvePaths(env);
   if (!fs.existsSync(paths.state)) return null;
   try {
