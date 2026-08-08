@@ -681,3 +681,87 @@ test("a failing repaint restores the terminal and surfaces the error", async () 
   assert.equal(output.listenerCount("resize"), 0);
   assert.equal(process.listenerCount("SIGTERM"), 0);
 });
+
+
+test("the greeting overlay shows the theme being browsed, not the one applied", () => {
+  const themes = loadThemes();
+  const raw = "\u001b[90m mark \u001b[0m\n\u001b[41m  \u001b[0m";
+
+  const first = buildFrame({ themes, themeIndex: 0, profileIndex: 0, active: null, message: "", greeting: raw, columns: 100, rows: 30 });
+  const second = buildFrame({ themes, themeIndex: 1, profileIndex: 0, active: null, message: "", greeting: raw, columns: 100, rows: 30 });
+
+  const panelOf = (frame, name) => frame.rows.filter((row) => row.includes(name.toUpperCase()) || row.includes("48;2;"));
+  assert.ok(panelOf(first, themes[0].name).length > 0, "the overlay is drawn");
+
+  // The greeting is painted in colour indices so one script serves every theme;
+  // inside the deck those must become the selected theme's colours, or the preview
+  // would show whatever theme the terminal happens to be wearing.
+  const brightBlackOf = (theme) => theme.palette[8].replace("#", "").match(/../g).map((pair) => Number.parseInt(pair, 16)).join(";");
+  const firstText = first.rows.join("\n");
+  const secondText = second.rows.join("\n");
+  assert.ok(firstText.includes(brightBlackOf(themes[0])), `${themes[0].name} paints the greeting`);
+  assert.ok(secondText.includes(brightBlackOf(themes[1])), `${themes[1].name} paints it differently`);
+  assert.notEqual(firstText, secondText, "so browsing changes what the greeting looks like");
+
+  // And no indexed escape survives into the frame, which would render in the
+  // terminal's own palette beside colours that came from the theme.
+  const overlay = firstText.slice(firstText.indexOf("A NEW TERMINAL IN"));
+  assert.equal(/\u001b\[(?:3[0-7]|4[0-7]|9[0-7]|10[0-7])m/.test(overlay), false, "every index was translated");
+
+  assert.match(firstText, /A NEW TERMINAL IN/, "the overlay names the theme it is showing");
+  assert.match(firstText, /Press G to return/);
+
+  const without = buildFrame({ themes, themeIndex: 0, profileIndex: 0, active: null, message: "", columns: 100, rows: 30 });
+  assert.equal(without.rows.join("\n").includes("A NEW TERMINAL IN"), false, "and is absent until asked for");
+});
+
+
+test("G opens the greeting once and closes it without spawning another shell", async () => {
+  const { input, output } = fakeTerminal();
+  let renders = 0;
+  const closed = openDashboard({
+    input,
+    output,
+    greet: () => {
+      renders += 1;
+      return "\n\u001b[90m a greeting \u001b[0m\n";
+    },
+  });
+  output.flush();
+
+  input.emit("keypress", "g", { name: "g" });
+  assert.equal(renders, 1, "rendering it runs a shell, so it happens on request");
+  assert.match(stripAnsi(output.flush()), /A NEW TERMINAL IN/);
+
+  input.emit("keypress", "g", { name: "g" });
+  assert.equal(stripAnsi(output.flush()).includes("A NEW TERMINAL IN"), false, "G closes it again");
+
+  input.emit("keypress", "g", { name: "g" });
+  assert.equal(renders, 1, "and reopening reuses what was already rendered");
+  assert.match(stripAnsi(output.flush()), /A NEW TERMINAL IN/);
+
+  // Escape leaves the overlay rather than the deck, which is what a reader who
+  // opened something expects escape to do.
+  input.emit("keypress", "\u001b", { name: "escape" });
+  assert.equal(stripAnsi(output.flush()).includes("A NEW TERMINAL IN"), false);
+
+  input.emit("keypress", "\u001b", { name: "escape" });
+  await closed;
+});
+
+test("a greeting that cannot be rendered says so instead of taking the deck down", async () => {
+  const { input, output } = fakeTerminal();
+  const closed = openDashboard({
+    input,
+    output,
+    greet: () => { throw new Error("/bin/sh is missing"); },
+  });
+  output.flush();
+
+  input.emit("keypress", "g", { name: "g" });
+  assert.match(stripAnsi(output.flush()), /could not be rendered: \/bin\/sh is missing/);
+
+  input.emit("keypress", "\u001b", { name: "escape" });
+  input.emit("keypress", "\u001b", { name: "escape" });
+  await closed;
+});

@@ -36,8 +36,8 @@ test("the greeting is painted in ANSI indices, never in hex", () => {
   assert.equal(/#[0-9a-fA-F]{6}/.test(script), false, "a hex colour would tie the greeting to one theme");
   assert.equal(/\\033\[38;2;/.test(script), false, "and so would a truecolour escape");
 
-  for (const escape of script.matchAll(/\\033\[([0-9;]+)m/g)) {
-    for (const code of escape[1].split(";")) {
+  for (const sequence of script.matchAll(/\\033\[([0-9;]+)m/g)) {
+    for (const code of sequence[1].split(";")) {
       const value = Number(code);
       const isReset = value === 0 || value === 1;
       const isIndexedForeground = value >= 30 && value <= 37;
@@ -80,7 +80,7 @@ test("sourcing the greeting leaves nothing behind in the shell", () => {
   // The body is a subshell, so no variable it sets can reach the reader's shell.
   const leaked = execFileSync("/bin/sh", ["-c", `. ${file} >/dev/null 2>&1; set | grep -c '^_td_' || true`], { encoding: "utf8" });
   assert.equal(leaked.trim(), "0");
-  assert.match(greetingScript(), /^      \($/m, "the body is parenthesised");
+  assert.match(greetingScript(), /^ {6}\($/m, "the body is parenthesised");
   remove();
 });
 

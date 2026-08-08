@@ -18,6 +18,7 @@ import {
   renderGreeting,
   resolveBlocks,
   uninstallGreeting,
+  writeGreetingScript,
 } from "./greeting.js";
 import { openDashboard } from "./dashboard.js";
 import { checkUpdates, refreshCommand, runUpgrade } from "./updates.js";
@@ -430,11 +431,20 @@ export async function run(argv) {
         touched += 1;
       }
 
+      // The greeting needs no reinstalling — it is painted in colour indices, so a
+      // new theme reaches it without a rewrite — but a new version of Termdeck may
+      // write a better script than the one on disk.
+      const greeting = readGreetingConfig();
+      if (greeting) {
+        const written = writeGreetingScript({ blocks: greeting.blocks });
+        console.log(`${c.green}✓${c.reset} ${c.bold}Greeting${c.reset} ${c.dim}· ${written.blocks.join(", ")}${c.reset}`);
+        touched += 1;
+      }
+
       if (touched === 0) {
         console.log("Termdeck has nothing installed yet. Apply a theme to Ghostty, or install one into another terminal.");
         break;
-      }
-      console.log(`\n${c.dim}Every terminal Termdeck has written into now carries the current output. Windows already open keep the size they were given; new ones take the profile's.${c.reset}`);
+      }      console.log(`\n${c.dim}Every terminal Termdeck has written into now carries the current output. Windows already open keep the size they were given; new ones take the profile's.${c.reset}`);
       break;
     }
     case "greeting": {

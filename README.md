@@ -54,6 +54,7 @@ The **Terminal Profile** is the behavior layer applied on top of the selected th
 | <kbd>X</kbd> | Export the full native package for every supported terminal |
 | <kbd>/</kbd> | Filter the catalog by typing; the query and its match count sit above the results, <kbd>Esc</kbd> clears |
 | <kbd>R</kbd> | Pick a random look |
+| <kbd>G</kbd> | See a new terminal's startup greeting, painted in the selected theme |
 | <kbd>U</kbd> | Review the pending update, shown only when there is one |
 | <kbd>?</kbd> | Open the built-in keyboard guide |
 | <kbd>Q</kbd> | Close the Control Center; <kbd>Esc</kbd> does the same |
@@ -280,6 +281,10 @@ termdeck greeting uninstall
 The script prints only when stdout is a terminal and the shell is interactive, so `ssh host command`, cron, and scp are untouched. Its body is a subshell, so it leaves no variable behind. And it returns zero when it prints nothing — a short-circuited `&&` left its own failure as the exit status, which made a new shell start with `$?` set to `1` and prompts that report the last status show an error that never happened.
 
 `termdeck greeting` prints the greeting by running the very script your shell will run, so the preview cannot promise something a new terminal will not show.
+
+In the Control Center, <kbd>G</kbd> shows the greeting inside the theme you are browsing rather than the one your terminal is currently wearing — the indexed escapes are translated to that theme's colours for the preview only, so the script stays universal while the preview shows the selection. It is rendered once and repainted as you browse, so moving through the catalog with it open costs no further shells.
+
+`termdeck sync` regenerates the script, which matters when a new version of Termdeck writes a better one than the copy on disk. Changing theme never needs a regeneration.
 
 ## Safe by design
 

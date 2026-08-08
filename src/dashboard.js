@@ -7,6 +7,7 @@ import { getProfile, profiles } from "./profiles.js";
 import { dismissUpdate } from "./updates.js";
 import { createPalette, blend, crop, detectDepth, displayWidth, pad, tokens } from "./ui/ansi.js";
 import { composeRow, windowList } from "./ui/layout.js";
+import { readGreetingConfig, renderGreeting, repaintForTheme } from "./greeting.js";
 import { createScreen } from "./ui/screen.js";
 
 const REPOSITORY = "github.com/iCosiSenpai/termdeck";
@@ -28,6 +29,7 @@ const bindings = [
   { hint: "X", label: "export", guide: "X", detail: "export the theme for every terminal" },
   { hint: "/", label: "filter", guide: "/", detail: "filter the catalog by typing", wideOnly: true },
   { hint: "R", label: "random", guide: "R", detail: "pick a random theme", wideOnly: true },
+  { hint: "G", label: "greeting", guide: "G", detail: "see the greeting in this theme", wideOnly: true },
   { hint: "U", label: "update", guide: "U", detail: "review the available update", whenUpdate: true },
   { hint: "?", label: "keys", guide: "?", detail: "open or close this guide" },
   { hint: "Q", label: "quit", guide: "Q / Esc", detail: "close the control center" },
@@ -335,6 +337,29 @@ function helpPanel(palette, width) {
 }
 
 /**
+ * The startup greeting, framed and shown in the colours of the theme being
+ * browsed rather than the one the terminal is wearing.
+ */
+function greetingPanel(palette, width, theme, raw) {
+  const { bold, dim, muted, reset } = palette;
+  const inner = Math.min(64, Math.max(34, width - 10));
+  const background = palette.bg(theme.background);
+  const edge = (left, right) => `${muted}${left}${"─".repeat(inner)}${right}${reset}`;
+  const body = (value, style = "") => `${muted}│${background}${style}${pad(crop(value, inner), inner)}${reset}${muted}│${reset}`;
+  // Indexed escapes would render in the colours of the theme the terminal is
+  // wearing, not the one being browsed. Repainting is what makes this a preview.
+  const lines = repaintForTheme(raw, theme, palette).split("\n");
+  const painted = (lines.length > 0 ? lines : ["(nothing to show)"]).map((line) => body(line));
+  return [
+    edge("╭", "╮"),
+    body(` A NEW TERMINAL IN ${theme.name.toUpperCase()}`, `${bold}${palette.fg(theme.cursor)}`),
+    ...painted,
+    body(" Press G to return", dim),
+    edge("╰", "╯"),
+  ];
+}
+
+/**
  * Wraps a command across panel lines so a confirmation never hides what runs.
  * A token longer than the panel — a release URL — is split rather than cropped.
  */
@@ -417,7 +442,7 @@ function statusLine({ theme, active, message, ghostty = true, palette }) {
  * pure functions of the state, and the frame decides where they go, so a small
  * terminal drops content instead of drawing over the controls.
  */
-export function buildFrame({ themes, themeIndex, profileIndex, active, message, help = false, updates = null, showingUpdate = false, filter = "", filtering = false, destination = null, ghostty = true, columns = 100, rows = 30, depth = 24 }) {
+export function buildFrame({ themes, themeIndex, profileIndex, active, message, help = false, updates = null, showingUpdate = false, greeting = null, filter = "", filtering = false, destination = null, ghostty = true, columns = 100, rows = 30, depth = 24 }) {
   const palette = createPalette(depth);
   const { dim, muted, reset } = palette;
   const width = Math.max(64, columns);
@@ -471,7 +496,13 @@ export function buildFrame({ themes, themeIndex, profileIndex, active, message, 
   set(keysRow, [{ column: margin, value: keyHints(palette, filtering ? filterBindings : bindings, compact, Boolean(updates?.available)) }]);
   set(statusRow, [{ column: margin, value: crop(statusLine({ theme, active, message, ghostty, palette }), width - 6) }]);
 
-  const modal = help ? helpPanel(palette, width) : showingUpdate && updates?.available ? updatePanel(palette, width, updates) : null;
+  const modal = help
+    ? helpPanel(palette, width)
+    : showingUpdate && updates?.available
+      ? updatePanel(palette, width, updates)
+      : greeting
+        ? greetingPanel(palette, width, theme, greeting)
+        : null;
   if (modal) {
     const boxColumn = Math.max(1, Math.floor((width - displayWidth(modal[0])) / 2) + 1);
     const boxTop = Math.max(1, Math.floor((height - modal.length) / 2) + 1);
@@ -523,7 +554,7 @@ function attempt(action) {
   }
 }
 
-export function openDashboard({ input = process.stdin, output = process.stdout, checkForUpdates = null, reload = reloadGhostty, ghostty = detectGhostty().installed, validate = ghostty ? validateGhosttyConfig : null } = {}) {
+export function openDashboard({ input = process.stdin, output = process.stdout, checkForUpdates = null, reload = reloadGhostty, ghostty = detectGhostty().installed, validate = ghostty ? validateGhosttyConfig : null, greet = renderGreeting } = {}) {
   const themes = loadThemes();
   const names = Object.keys(profiles);
   let active = readState();
@@ -532,6 +563,10 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
   let profileIndex = Math.max(0, names.indexOf(active?.profile));
   let message = "";
   let showingHelp = false;
+  // Rendered once and kept: the greeting runs a shell, and a repaint per keypress
+  // would spawn one on every arrow key.
+  let greetingRaw = null;
+  let showingGreeting = false;
   let filter = "";
   let filtering = false;
   let updates = null;
@@ -592,6 +627,7 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
           active,
           message,
           help: showingHelp,
+          greeting: showingGreeting ? greetingRaw : null,
           updates,
           showingUpdate,
           filter,
@@ -745,9 +781,24 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
         if (key.ctrl && key.name === "c") return close();
         if (showingUpdate) return onUpdateKey(value, key);
         if (filtering) return onFilterKey(value, key);
+        if (showingGreeting && (key.name === "escape" || key.name === "q")) { showingGreeting = false; draw(); return; }
         if (key.name === "q" || key.name === "escape") return close();
         if (key.name === "?" || value === "?") { showingHelp = !showingHelp; draw(); return; }
         if (showingHelp) return;
+        if (key.name === "g") {
+          showingGreeting = !showingGreeting;
+          // Rendered once: the greeting runs a shell, and repainting is a string
+          // operation, so browsing themes with it open costs no subprocesses.
+          if (showingGreeting && greetingRaw === null) {
+            try {
+              greetingRaw = greet({ blocks: readGreetingConfig()?.blocks }).replace(/^\n|\n$/g, "");
+            } catch (error) {
+              greetingRaw = `The greeting could not be rendered: ${error.message}`;
+            }
+          }
+          draw();
+          return;
+        }
         message = "";
         if (key.name === "u" && updates?.available) { showingUpdate = true; draw(); return; }
         if (key.name === "x") return exportAll();

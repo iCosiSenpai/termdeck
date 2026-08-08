@@ -108,7 +108,7 @@ export function resolveBlocks(requested) {
  * is piping output somewhere, or has no terminal at all, gets nothing, so scp,
  * cron, and `ssh host command` are left alone.
  */
-export function greetingScript(blocks = DEFAULT_BLOCKS) {
+function greetingBody(blocks) {
   const chosen = resolveBlocks(blocks);
   // Art gets room around it; the one-line information rows belong together, so a
   // blank line separates groups rather than every block.
@@ -120,6 +120,10 @@ export function greetingScript(blocks = DEFAULT_BLOCKS) {
       return `${separator}${GREETING_BLOCKS[name].shell}`;
     })
     .join("\n");
+  return `  printf '\\n'\n${body}\n  printf '\\n'`;
+}
+
+export function greetingScript(blocks = DEFAULT_BLOCKS) {
   return `${HEADER}
 #
 # An "if" rather than "&&": a short-circuited && leaves its own failure as the
@@ -130,9 +134,7 @@ if [ -t 1 ]; then
   case "$-" in
     *i*)
       (
-  printf '\\n'
-${body}
-  printf '\\n'
+${greetingBody(blocks)}
       )
       ;;
   esac
@@ -173,10 +175,10 @@ export function writeGreetingScript({ blocks = DEFAULT_BLOCKS, env = process.env
  * what the reader will see is worth a subprocess.
  */
 export function renderGreeting({ blocks = DEFAULT_BLOCKS, run = execFileSync, cwd = process.cwd() } = {}) {
-  const source = greetingScript(blocks)
-    // The guards exist for real shells; a preview has asked to see it.
-    .replace(/^if \[ -t 1 \]; then\n  case "\$-" in\n    \*i\*\)\n      \(/m, "(")
-    .replace(/\n      \)\n      ;;\n  esac\nfi\n$/, "\n)\n");
+  // The same body the installed script runs, without the guards a preview has
+  // already answered: composed from the same function rather than cut out of the
+  // generated file with a regular expression that the file could outgrow.
+  const source = `(\n${greetingBody(blocks)}\n)`;
   return run("/bin/sh", ["-c", source], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
@@ -252,4 +254,37 @@ export function uninstallGreeting({ env = process.env } = {}) {
   }
 
   return { removed, profile };
+}
+
+
+/**
+ * Repaints the greeting's colour indices as explicit colours from a given theme.
+ *
+ * The greeting itself must stay indexed — that is what lets one script serve every
+ * theme. But a preview inside the Control Center is showing a theme the terminal
+ * is not currently wearing, and an indexed escape would render in the colours of
+ * whatever theme is applied instead of the one being browsed. Translating for the
+ * preview keeps both true: the script stays universal, and the preview shows the
+ * selection.
+ */
+export function repaintForTheme(text, theme, palette) {
+  const colour = (index, background) => {
+    const hex = theme.palette[index];
+    return background ? palette.bg(hex) : palette.fg(hex);
+  };
+
+  return text.replace(/\u001b\[([0-9;]+)m/g, (whole, codes) => {
+    const translated = codes.split(";").map((code) => {
+      const value = Number(code);
+      if (value >= 30 && value <= 37) return colour(value - 30, false);
+      if (value >= 90 && value <= 97) return colour(value - 90 + 8, false);
+      if (value >= 40 && value <= 47) return colour(value - 40, true);
+      if (value >= 100 && value <= 107) return colour(value - 100 + 8, true);
+      if (value === 0) return `${palette.reset}${palette.bg(theme.background)}${palette.fg(theme.foreground)}`;
+      if (value === 1) return palette.bold;
+      return null;
+    });
+    // An escape Termdeck did not write is left exactly as it was found.
+    return translated.some((piece) => piece === null) ? whole : translated.join("");
+  });
 }
