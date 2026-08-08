@@ -4,6 +4,8 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-08-08
+
 ### Removed
 
 - **Breaking:** the Warp target. `termdeck export --target warp` and `termdeck install --target warp` now fail with the list of remaining targets. Warp's theme schema reaches colours, cursor, and background art and stops there: window opacity, blur, padding, and pane dimming are global application settings that a theme file cannot address, so a Cozy or Glass profile arrived at Warp with two of its five visual surfaces intact and the rest silently dropped. It was also the only target needing a format conversion — JPEG via macOS `sips` — and the only one that had to keep its artwork inside the directory the terminal reads, since it resolves `background_image.path` relative to it. Removing it deletes that exception, the `sips` dependency, and a capability row that promised less than every other line in the table. Four terminals remain, all configured automatically.
@@ -134,6 +136,7 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 - Initial Ghostty theme engine.
 - Added seven palettes, four working profiles, safe config management, and five export targets.
 
+[0.7.0]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.7.0
 [0.6.0]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.6.0
 [0.5.5]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.5.5
 [0.5.0]: https://github.com/iCosiSenpai/termdeck/releases/tag/v0.5.0
