@@ -12,7 +12,7 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ### Termdeck
 
-- `install` now says what the chosen terminal cannot represent, and that installing is not choosing. Alacritty has no background image, so a theme installed there is colours, opacity, padding and cursor — visibly less than the wallpaper the deck advertises, and worth knowing before hunting for the artwork rather than after. For every terminal with a theme picker, `install` states outright that nothing changes until the theme is selected there; Warp's instruction now also says that a themes directory it has never seen is discovered only after a minute or a restart.
+- `install` now says what the chosen terminal cannot represent, that translucency asked of a terminal with no artwork only reveals your desktop, and that installing is not choosing. Alacritty has no background image, so a theme installed there is colours, opacity, padding and cursor — visibly less than the wallpaper the deck advertises, and worth knowing before hunting for the artwork rather than after. For every terminal with a theme picker, `install` states outright that nothing changes until the theme is selected there; Warp's instruction now also says that a themes directory it has never seen is discovered only after a minute or a restart.
 
 ## [0.6.0] - 2026-08-08
 

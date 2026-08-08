@@ -206,7 +206,7 @@ termdeck export chrome-moon --target iterm2 --profile glass
 termdeck capabilities
 ```
 
-Every export places its wallpaper beside the generated configuration (or in an adjacent `assets/` directory) and writes an absolute path, so the file works from wherever you install it. Warp artwork is converted to JPEG, the format its documented theme schema uses for `background_image`; that conversion uses macOS `sips`, so exporting the Warp package requires macOS. `termdeck capabilities` prints the contract directly from the same capability registry used by the exporters.
+Every export places its wallpaper in an `assets/` directory beside the generated configuration and writes an absolute path, so the file works from wherever you install it. `termdeck install` places it differently, under `~/.config/termdeck/installs/<terminal>/`, because a directory a terminal watches for configuration is no place for an image: iTerm2 reads every entry in `DynamicProfiles/` as a Dynamic Profile, a subdirectory included. Warp is the exception at both ends, keeping its artwork beside the theme because it resolves `background_image.path` relative to its themes directory. Warp artwork is converted to JPEG, the format its documented theme schema uses for `background_image`; that conversion uses macOS `sips`, so exporting the Warp package requires macOS. `termdeck capabilities` prints the contract directly from the same capability registry used by the exporters.
 
 ### Installing a package
 
@@ -223,7 +223,9 @@ termdeck uninstall --target kitty
 
 One verb, two halves: **install** makes a theme available to a terminal, **apply** activates it in Ghostty. `--all` installs the whole catalog, and is refused for Kitty and Alacritty because a single `include` or `import` can only point at one theme.
 
-Termdeck keeps a receipt of every file it wrote, at `~/.config/termdeck/installs.json`, so uninstalling removes exactly those and never guesses from a naming convention. Where a terminal needs a line adding to a configuration file you own — Kitty's `include` — it goes inside a marked block with a timestamped backup taken first, exactly as the Ghostty integration works. A terminal that is not installed is reported rather than having a configuration directory created for it.
+Termdeck keeps a receipt of every file it wrote, at `~/.config/termdeck/installs.json`, so uninstalling removes exactly those and never guesses from a naming convention. Where a terminal needs a line adding to a configuration file you own — Kitty's `include` — it goes inside a marked block with a timestamped backup taken first, exactly as the Ghostty integration works. If you had no such file and Termdeck wrote it for you, uninstalling removes it rather than leaving it behind empty, and no backup is taken of a file whose only contents are Termdeck's own block. A terminal that is not installed is reported rather than having a configuration directory created for it.
+
+What a terminal cannot represent is said when you install, not only in the table below. Alacritty has no background image, so a theme installed there is colours, padding and cursor; asking it for translucency with no artwork behind it shows your desktop, which `--profile focus` avoids. And for iTerm2 and Warp, installing a theme is not choosing it: the picker is still yours to open. Warp discovers a themes directory it has never seen only after a minute or a restart.
 
 Kitty and Alacritty are each pointed at one theme file, so installing a second theme replaces the first and takes its files with it. iTerm2 and Warp have theme pickers, so installs accumulate there and you choose among them.
 

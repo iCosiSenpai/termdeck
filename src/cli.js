@@ -363,6 +363,13 @@ export async function run(argv) {
       if (missing.length > 0) {
         console.log(`${c.dim}${item.name} has no ${missing.join(", ")}: this theme carries what it can — see termdeck capabilities.${c.reset}`);
       }
+      // Translucency exists to let the artwork through. Asked of a terminal with no
+      // artwork, it lets the desktop through instead — which reads as a murky window
+      // rather than a theme, and is what a reader hunting for the wallpaper has found.
+      const translucent = getProfile(profileName).options["background-opacity"] !== "1";
+      if (!item.wallpaper && item.opacity && translucent) {
+        console.log(`${c.dim}The ${profileName} profile asks for translucency, and with no artwork behind it that shows your desktop. ${c.reset}${c.bold}--profile focus${c.reset}${c.dim} is solid.${c.reset}`);
+      }
       if (!isExclusive(target)) {
         console.log(`${c.yellow}!${c.reset} Nothing changes until you pick it in ${c.bold}${item.name}${c.reset}. Installing makes a theme available; choosing it is yours.`);
       }
