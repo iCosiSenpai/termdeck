@@ -602,7 +602,7 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
   let showingHelp = false;
   // Rendered once and kept: the greeting runs a shell, and a repaint per keypress
   // would spawn one on every arrow key.
-  let greetingRaw = null;
+  const greetings = new Map();
   let showingGreeting = false;
   let filter = "";
   let filtering = false;
@@ -641,6 +641,23 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
         }
       }, FRAME_MS);
       timer.unref?.();
+    }
+
+    /**
+     * The greeting as the selected theme would sign it, rendered once per theme
+     * and then kept. Rendering runs a shell; the signature is drawn per theme, so
+     * one cached copy would salute the wrong theme for every other row.
+     */
+    function greetingFor(theme) {
+      if (!theme) return null;
+      if (!greetings.has(theme.slug)) {
+        try {
+          greetings.set(theme.slug, greet({ blocks: readGreetingConfig()?.blocks, theme }).replace(/^\n|\n$/g, ""));
+        } catch (error) {
+          greetings.set(theme.slug, `The greeting could not be rendered: ${error.message}`);
+        }
+      }
+      return greetings.get(theme.slug);
     }
 
     // What the stage is currently showing. Comparing it in draw() means every path
@@ -702,7 +719,7 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
           active,
           message,
           help: showingHelp,
-          greeting: showingGreeting ? greetingRaw : null,
+          greeting: showingGreeting ? greetingFor(visible[themeIndex]) : null,
           updates,
           showingUpdate,
           filter,
@@ -868,15 +885,6 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
         if (showingHelp) return;
         if (key.name === "g") {
           showingGreeting = !showingGreeting;
-          // Rendered once: the greeting runs a shell, and repainting is a string
-          // operation, so browsing themes with it open costs no subprocesses.
-          if (showingGreeting && greetingRaw === null) {
-            try {
-              greetingRaw = greet({ blocks: readGreetingConfig()?.blocks }).replace(/^\n|\n$/g, "");
-            } catch (error) {
-              greetingRaw = `The greeting could not be rendered: ${error.message}`;
-            }
-          }
           draw();
           return;
         }

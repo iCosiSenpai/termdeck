@@ -197,6 +197,20 @@ async function openDeck() {
   if (outcome?.update) performUpdate(outcome.update);
 }
 
+/**
+ * Rewrites the greeting so its signature is the theme now applied. The colours
+ * never need this — they are ANSI indices and follow the terminal — but the
+ * signature is drawn per theme, and a greeting still saluting the theme before
+ * last is worse than none.
+ *
+ * Silent when no greeting is installed, which is the common case.
+ */
+function restateGreeting(theme) {
+  const installed = readGreetingConfig();
+  if (!installed) return null;
+  return writeGreetingScript({ blocks: installed.blocks, theme });
+}
+
 function apply(themeSlug, options) {
   if (!themeSlug) throw new Error("A theme is required. Run \"termdeck list\" first.");
   const theme = getTheme(themeSlug);
@@ -247,6 +261,9 @@ function apply(themeSlug, options) {
     console.log(`${c.yellow}!${c.reset} Your configuration has problems outside the managed block:`);
     for (const problem of merged.problems) console.log(`${c.dim}  ${problem}${c.reset}`);
   }
+
+  const greeting = restateGreeting(theme);
+  if (greeting) console.log(`${c.green}✓${c.reset} Greeting now signs itself ${c.bold}${theme.name}${c.reset}.`);
 
   const reload = reloadGhostty();
   if (reload.reloaded) console.log(`${c.green}✓${c.reset} Ghostty configuration reloaded.`);
@@ -436,7 +453,8 @@ export async function run(argv) {
       // write a better script than the one on disk.
       const greeting = readGreetingConfig();
       if (greeting) {
-        const written = writeGreetingScript({ blocks: greeting.blocks });
+        const signedBy = state?.theme ? getTheme(state.theme) : null;
+        const written = writeGreetingScript({ blocks: greeting.blocks, theme: signedBy });
         console.log(`${c.green}✓${c.reset} ${c.bold}Greeting${c.reset} ${c.dim}· ${written.blocks.join(", ")}${c.reset}`);
         touched += 1;
       }
@@ -453,6 +471,8 @@ export async function run(argv) {
       const asked = requested ? requested.split(",").map((name) => name.trim()).filter(Boolean) : null;
       const installed = readGreetingConfig();
       const blocks = resolveBlocks(asked || installed?.blocks || DEFAULT_BLOCKS);
+      const signature = optionValue(options, "theme", null) || readState()?.theme || installed?.theme;
+      const signedBy = signature ? getTheme(signature) : null;
 
       if (action === "uninstall") {
         const taken = uninstallGreeting();
@@ -475,10 +495,10 @@ export async function run(argv) {
 
       // The preview runs the very script a shell would source, so what is printed
       // here is what will appear — not a drawing of it.
-      process.stdout.write(renderGreeting({ blocks }));
+      process.stdout.write(renderGreeting({ blocks, theme: signedBy }));
 
       if (action === "install") {
-        const result = installGreeting({ blocks });
+        const result = installGreeting({ blocks, theme: signedBy });
         console.log(`${c.green}✓${c.reset} Greeting installed for ${c.bold}${result.shell}${c.reset} with ${c.bold}${result.blocks.length}${c.reset} ${result.blocks.length === 1 ? "block" : "blocks"}: ${c.dim}${result.blocks.join(", ")}${c.reset}`);
         console.log(`${c.dim}${result.script}${c.reset}`);
         console.log(`${c.green}✓${c.reset} Added the managed block to ${c.dim}${result.profile}${c.reset}`);

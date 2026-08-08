@@ -4,6 +4,14 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Greeting
+
+- **A greeting per theme, in that theme's character.** A new `signature` block draws a line of glyphs and the phrase the theme's own description promises: aurora peaks for Nordic Aurora, a circuit trace for Cyber Circuit, sparks off the anvil for Ember Forge, a graphite ramp for Carbon Mono, a moon on a wire for Chrome Moon. Opening a terminal in one no longer looks like opening a terminal in another.
+  - The colour is still an ANSI index and never a theme's hex, which is what keeps the greeting universal: it wears whichever theme is applied without being rewritten. Only the shape is per theme, so only a change of theme needs a regeneration — and `termdeck apply` now does that regeneration, so the greeting never signs itself with the theme before last.
+  - Every glyph is inside U+2500–U+25FF, the band every terminal font carries; a test refuses anything outside it, and refuses two themes drawing the same line.
+  - `signature` replaces the Termdeck mark in the default set. A reader's own terminal is not an advertising surface, and `mark` is still there for anyone who wants it.
+  - In the Control Center, <kbd>G</kbd> now shows the greeting as the theme being browsed would sign it, rendered once per theme rather than once for the first and wrong for the rest.
+
 ### Control Center
 
 - **Moving through the catalog cross-fades the preview** instead of replacing it. Every colour a theme carries — background, foreground, cursor, selection, and all sixteen slots — is mixed together over 180 ms, so the stage reads as one surface changing colour rather than a screen being swapped. The catalog and the title name the selection immediately; only the stage is in motion.

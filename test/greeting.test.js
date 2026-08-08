@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { loadThemes } from "../src/catalog.js";
 import { START_MARKER } from "../src/ghostty.js";
 import {
   DEFAULT_BLOCKS,
@@ -15,6 +16,7 @@ import {
   renderGreeting,
   resolveBlocks,
   shellProfile,
+  THEME_SIGNATURES,
   uninstallGreeting,
 } from "../src/greeting.js";
 
@@ -85,10 +87,10 @@ test("sourcing the greeting leaves nothing behind in the shell", () => {
 });
 
 test("blocks are chosen by name, kept in reading order, and refused when unknown", () => {
-  assert.deepEqual(resolveBlocks(["clock", "mark"]), ["mark", "clock"], "the greeting reads the same however the blocks were listed");
+  assert.deepEqual(resolveBlocks(["clock", "signature"]), ["signature", "clock"], "the greeting reads the same however the blocks were listed");
   assert.deepEqual(resolveBlocks([]), DEFAULT_BLOCKS, "an empty choice is the default one");
   assert.deepEqual(resolveBlocks(null), DEFAULT_BLOCKS);
-  assert.throws(() => resolveBlocks(["mark", "banana"]), /Unknown greeting block "banana"\. Choose: mark, palette, system, git, clock\./);
+  assert.throws(() => resolveBlocks(["mark", "banana"]), /Unknown greeting block "banana"\. Choose: signature, mark, palette, system, git, clock\./);
 
   assert.equal(DEFAULT_BLOCKS.includes("git"), false, "git costs a subprocess in every directory, so it is opt-in");
   for (const name of GREETING_BLOCK_NAMES) {
@@ -132,7 +134,7 @@ test("installing adds one line to the startup file and keeps what was there", ()
   assert.equal(result.shell, "zsh");
   assert.equal(result.profile, rc);
   assert.ok(fs.existsSync(result.script));
-  assert.deepEqual(readGreetingConfig(env), { blocks: ["mark", "clock"] }, "the choice is recorded, so it can be regenerated");
+  assert.deepEqual(readGreetingConfig(env), { blocks: ["mark", "clock"], theme: null }, "the choice is recorded, so it can be regenerated");
 
   const written = fs.readFileSync(rc, "utf8");
   assert.match(written, /# mine/, "what the reader wrote is kept");
@@ -145,7 +147,7 @@ test("installing adds one line to the startup file and keeps what was there", ()
   installGreeting({ blocks: ["palette"], env });
   const again = fs.readFileSync(rc, "utf8");
   assert.equal(again.match(/^\[ -f /gm).length, 1, "one line, not one per install");
-  assert.deepEqual(readGreetingConfig(env), { blocks: ["palette"] });
+  assert.deepEqual(readGreetingConfig(env), { blocks: ["palette"], theme: null });
   remove();
 });
 
@@ -180,4 +182,55 @@ test("a shell whose startup file speaks another language is refused by name", ()
   removeFish();
   unknown.remove();
   remove();
+});
+
+
+test("every theme signs its greeting differently", () => {
+  const themes = loadThemes();
+  assert.deepEqual(
+    Object.keys(THEME_SIGNATURES).sort(),
+    themes.map((theme) => theme.slug).sort(),
+    "a theme without a signature would fall back to a generic one nobody chose",
+  );
+
+  const seen = new Map();
+  for (const theme of themes) {
+    const rendered = renderGreeting({ blocks: ["signature"], theme });
+    assert.ok(rendered.includes(theme.name.toUpperCase()), `${theme.slug} does not name itself`);
+    assert.ok(rendered.includes(THEME_SIGNATURES[theme.slug].art), `${theme.slug} does not draw its own line`);
+    assert.ok(rendered.includes(THEME_SIGNATURES[theme.slug].motto), `${theme.slug} does not carry its own phrase`);
+
+    const art = THEME_SIGNATURES[theme.slug].art;
+    assert.equal(seen.has(art), false, `${theme.slug} draws the same line as ${seen.get(art)}`);
+    seen.set(art, theme.slug);
+  }
+});
+
+test("a signature is drawn in glyphs and indices, never in a theme's hex", () => {
+  const themes = loadThemes();
+  for (const theme of themes) {
+    const script = greetingScript(["signature"], theme);
+    // The colour still has to come from an index, or the greeting would need
+    // rewriting every time the applied theme changed rather than only when the
+    // signature does.
+    assert.equal(script.includes(theme.cursor), false, `${theme.slug} baked its accent into the script`);
+    assert.equal(/#[0-9a-fA-F]{6}/.test(script), false, `${theme.slug} baked a hex colour in`);
+    assert.match(script, /\\033\[9[0-7]m/, "and it paints with a bright ANSI index");
+
+    // Box drawing, block elements, and geometric shapes only — U+2500 to U+25FF.
+    // A signature that needs a font nobody has is a row of replacement characters.
+    for (const glyph of THEME_SIGNATURES[theme.slug].art) {
+      const code = glyph.codePointAt(0);
+      assert.ok(code >= 0x2500 && code <= 0x25ff, `${theme.slug} draws with U+${code.toString(16).toUpperCase()}, outside what a terminal font carries`);
+    }
+  }
+});
+
+test("a theme with no signature of its own still gets one", () => {
+  const rendered = renderGreeting({ blocks: ["signature"], theme: { slug: "not-in-the-deck", name: "Somewhere Else" } });
+  assert.match(rendered, /SOMEWHERE ELSE/, "it is named");
+  assert.match(rendered, /a terminal worth looking at/, "and given the fallback phrase");
+
+  // And with no theme at all it neither throws nor prints an empty line.
+  assert.match(renderGreeting({ blocks: ["signature"] }), /TERMDECK/);
 });

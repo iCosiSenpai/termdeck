@@ -735,7 +735,7 @@ test("the greeting overlay shows the theme being browsed, not the one applied", 
 });
 
 
-test("G opens the greeting once and closes it without spawning another shell", async () => {
+test("G opens the greeting, rendered once for each theme it is asked about", async () => {
   const { input, output } = fakeTerminal();
   let renders = 0;
   const closed = openDashboard({
@@ -758,6 +758,14 @@ test("G opens the greeting once and closes it without spawning another shell", a
   input.emit("keypress", "g", { name: "g" });
   assert.equal(renders, 1, "and reopening reuses what was already rendered");
   assert.match(stripAnsi(output.flush()), /A NEW TERMINAL IN/);
+
+  // A different theme signs its greeting differently, so it is rendered once more
+  // rather than shown the previous theme's signature.
+  input.emit("keypress", "j", { name: "j" });
+  assert.equal(renders, 2, "a second theme is a second signature");
+  input.emit("keypress", "k", { name: "k" });
+  assert.equal(renders, 2, "and going back reuses the first");
+  output.flush();
 
   // Escape leaves the overlay rather than the deck, which is what a reader who
   // opened something expects escape to do.

@@ -31,7 +31,47 @@ const HEADER = `# Termdeck greeting — generated, do not edit by hand.
  * Each block is one POSIX shell fragment. Nothing here interpolates a value the
  * reader supplied, so the generated script has no quoting to get wrong.
  */
+/**
+ * The one block that is the theme's rather than the deck's.
+ *
+ * Colour still comes from an ANSI index, so the greeting keeps wearing whichever
+ * theme is applied without being rewritten. What changes per theme is the shape:
+ * a line of glyphs in that theme's own character and the phrase its description
+ * promises, so opening a terminal in Ember Forge does not look like opening one in
+ * Nordic Aurora. Every glyph used is a block element or box drawing character,
+ * which every terminal font carries.
+ *
+ * `slot` is the bright ANSI colour nearest that theme's accent, since an accent is
+ * a hex value and this file is not allowed to know one.
+ */
+export const THEME_SIGNATURES = {
+  "nordic-aurora": { slot: 14, art: "▁▂▃▅▇▅▃▂▁▂▃▅▇▅▃▂▁", motto: "polar night · glacial cyan · aurora green" },
+  "cyber-circuit": { slot: 14, art: "─┬──┴──┬──┴──┬──┴──┬─", motto: "electric cyan on black glass" },
+  "tokyo-midnight": { slot: 13, art: "▁▃█▅▁▇▃█▁▅▃▇█▃▁▅▃▁", motto: "rain · neon · asphalt" },
+  "velvet-dusk": { slot: 13, art: "░▒▓█▓▒░░▒▓█▓▒░", motto: "plum dusk · rose · candlelight" },
+  "ember-forge": { slot: 11, art: "▲△▲△▲△▲△▲△▲△▲", motto: "charcoal · molten orange · tempered steel" },
+  "carbon-mono": { slot: 10, art: "▏▎▍▌▋▊▉█▉▊▋▌▍▎▏", motto: "graphite · and one mint signal" },
+  "resonant-rover": { slot: 11, art: "▁▁▃▁▁▃▁▁▃▁▁▃▁▁", motto: "moonlit resonance · quiet gold" },
+  "chrome-moon": { slot: 11, art: "───────╴█╶───────", motto: "lunar chrome · bittersweet neon" },
+};
+
+const DEFAULT_SIGNATURE = { slot: 14, art: "▁▂▃▅▇▅▃▂▁", motto: "a terminal worth looking at" };
+
+function signatureShell(theme) {
+  const signature = (theme && THEME_SIGNATURES[theme.slug]) || DEFAULT_SIGNATURE;
+  const name = (theme?.name || "Termdeck").toUpperCase();
+  const bright = 90 + (signature.slot - 8);
+  return `  printf '  \\033[${bright}m%s\\033[0m\\n' '${signature.art}'
+  printf '  \\033[1m%s\\033[0m  \\033[90m%s\\033[0m\\n' '${name}' '${signature.motto}'`;
+}
+
 export const GREETING_BLOCKS = {
+  signature: {
+    group: "art",
+    label: "The theme's own signature",
+    detail: "A line in the selected theme's character, and the phrase it promises",
+    shell: signatureShell,
+  },
   mark: {
     group: "art",
     label: "The Termdeck mark",
@@ -90,7 +130,7 @@ export const GREETING_BLOCKS = {
 export const GREETING_BLOCK_NAMES = Object.keys(GREETING_BLOCKS);
 
 /** Everything but git, which costs a subprocess in every repository directory. */
-export const DEFAULT_BLOCKS = ["mark", "palette", "system", "clock"];
+export const DEFAULT_BLOCKS = ["signature", "palette", "system", "clock"];
 
 export function resolveBlocks(requested) {
   if (!requested || requested.length === 0) return [...DEFAULT_BLOCKS];
@@ -108,7 +148,7 @@ export function resolveBlocks(requested) {
  * is piping output somewhere, or has no terminal at all, gets nothing, so scp,
  * cron, and `ssh host command` are left alone.
  */
-function greetingBody(blocks) {
+function greetingBody(blocks, theme) {
   const chosen = resolveBlocks(blocks);
   // Art gets room around it; the one-line information rows belong together, so a
   // blank line separates groups rather than every block.
@@ -117,13 +157,14 @@ function greetingBody(blocks) {
       const previous = chosen[index - 1];
       const sameRun = previous && GREETING_BLOCKS[previous].group === "info" && GREETING_BLOCKS[name].group === "info";
       const separator = index === 0 || sameRun ? "" : "  printf '\\n'\n";
-      return `${separator}${GREETING_BLOCKS[name].shell}`;
+      const { shell } = GREETING_BLOCKS[name];
+      return `${separator}${typeof shell === "function" ? shell(theme) : shell}`;
     })
     .join("\n");
   return `  printf '\\n'\n${body}\n  printf '\\n'`;
 }
 
-export function greetingScript(blocks = DEFAULT_BLOCKS) {
+export function greetingScript(blocks = DEFAULT_BLOCKS, theme = null) {
   return `${HEADER}
 #
 # An "if" rather than "&&": a short-circuited && leaves its own failure as the
@@ -134,7 +175,7 @@ if [ -t 1 ]; then
   case "$-" in
     *i*)
       (
-${greetingBody(blocks)}
+${greetingBody(blocks, theme)}
       )
       ;;
   esac
@@ -160,13 +201,15 @@ export function readGreetingConfig(env = process.env) {
   }
 }
 
-export function writeGreetingScript({ blocks = DEFAULT_BLOCKS, env = process.env } = {}) {
+export function writeGreetingScript({ blocks = DEFAULT_BLOCKS, theme = null, env = process.env } = {}) {
   const chosen = resolveBlocks(blocks);
   const { script, config } = greetingPaths(env);
   fs.mkdirSync(path.dirname(script), { recursive: true });
-  fs.writeFileSync(script, greetingScript(chosen));
-  fs.writeFileSync(config, `${JSON.stringify({ blocks: chosen }, null, 2)}\n`);
-  return { script, config, blocks: chosen };
+  fs.writeFileSync(script, greetingScript(chosen, theme));
+  // The theme is recorded so a later regeneration keeps the signature it had,
+  // and so `apply` can tell whether the greeting is already the right one.
+  fs.writeFileSync(config, `${JSON.stringify({ blocks: chosen, theme: theme?.slug ?? null }, null, 2)}\n`);
+  return { script, config, blocks: chosen, theme: theme?.slug ?? null };
 }
 
 /**
@@ -174,11 +217,11 @@ export function writeGreetingScript({ blocks = DEFAULT_BLOCKS, env = process.env
  * drawing an imitation of it in JavaScript. A preview that cannot diverge from
  * what the reader will see is worth a subprocess.
  */
-export function renderGreeting({ blocks = DEFAULT_BLOCKS, run = execFileSync, cwd = process.cwd() } = {}) {
+export function renderGreeting({ blocks = DEFAULT_BLOCKS, theme = null, run = execFileSync, cwd = process.cwd() } = {}) {
   // The same body the installed script runs, without the guards a preview has
   // already answered: composed from the same function rather than cut out of the
   // generated file with a regular expression that the file could outgrow.
-  const source = `(\n${greetingBody(blocks)}\n)`;
+  const source = `(\n${greetingBody(blocks, theme)}\n)`;
   return run("/bin/sh", ["-c", source], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
@@ -208,9 +251,9 @@ export function shellProfile(env = process.env) {
  * The line is guarded by a file test, so a startup file carried to a machine
  * without Termdeck does nothing there instead of failing on every new shell.
  */
-export function installGreeting({ blocks = DEFAULT_BLOCKS, env = process.env } = {}) {
+export function installGreeting({ blocks = DEFAULT_BLOCKS, theme = null, env = process.env } = {}) {
   const profile = shellProfile(env);
-  const written = writeGreetingScript({ blocks, env });
+  const written = writeGreetingScript({ blocks, theme, env });
 
   const existing = fs.existsSync(profile.file) ? fs.readFileSync(profile.file, "utf8") : "";
   const backupFile = removeManagedBlock(existing).trim() === "" ? null : takeBackup(profile.file);
