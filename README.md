@@ -137,6 +137,12 @@ Special Editions live in their own section at the bottom of the Control Center. 
   </tr>
 </table>
 
+<br>
+
+<p align="center"><em>More themes and Special Editions coming soon.</em></p>
+
+<br>
+
 ## What a theme owns on Ghostty
 
 Ghostty is the terminal Termdeck configures directly, and it exposes far more than sixteen colours. On Ghostty a theme is not a palette — it is the whole look of the application.
