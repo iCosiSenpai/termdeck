@@ -4,6 +4,10 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ## [Unreleased]
 
+### Fixed
+
+- A managed block is rewritten where it sits instead of being lifted to the end of the file. Every file Termdeck edits has its block appended on first write, which is right; but rewriting one moved it back to the end, overruling anyone who had positioned it. In a shell startup file that is not cosmetic — the Kiro CLI's own block asks to stay last, and Termdeck's greeting was being appended past it on every install.
+
 ### Termdeck
 
 - Added `termdeck greeting`: the first screen of a new terminal, which until now showed none of the theme you had chosen. Five blocks — the Termdeck mark, the sixteen colours as a strip, machine and uptime, git branch, and a greeting that changes with the hour — each one picked by name, with `git` left out of the default set because it runs `git` in every directory you open a shell in. `termdeck greeting` shows the result and lists the blocks, `install` writes it, `uninstall` takes it back.

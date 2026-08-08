@@ -281,3 +281,34 @@ test("the dock icon is painted from the theme, and only where macOS can show it"
 
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+
+test("a managed block is rewritten where it sits, not moved to the end", () => {
+  // A shell startup file is one place where position is not decoration: the Kiro
+  // CLI's own block asks to stay last, and lifting Termdeck's past it on every
+  // update would keep overruling the reader.
+  const original = [
+    "# mine, first",
+    START_MARKER,
+    "old contents",
+    END_MARKER,
+    "# mine, and it asks to stay last",
+    "",
+  ].join("\n");
+
+  const rewritten = replaceManagedBlock(original, `${START_MARKER}\nnew contents\n${END_MARKER}`);
+  assert.match(rewritten, /^# mine, first$/m);
+  assert.match(rewritten, /^new contents$/m);
+  assert.equal(rewritten.includes("old contents"), false);
+  assert.ok(rewritten.trimEnd().endsWith("# mine, and it asks to stay last"), "what was last is still last");
+  assert.equal(rewritten.match(new RegExp(START_MARKER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")).length, 1, "one block, not two");
+  assert.ok(rewritten.endsWith("\n"));
+
+  // With no block present it still goes at the end, after what the reader wrote.
+  const fresh = replaceManagedBlock("# only mine\n", `${START_MARKER}\nadded\n${END_MARKER}`);
+  assert.match(fresh, /^# only mine\n\n/);
+  assert.ok(fresh.trimEnd().endsWith(END_MARKER));
+
+  // And an empty file gets the block alone, with no leading blank line.
+  assert.equal(replaceManagedBlock("", `${START_MARKER}\nadded\n${END_MARKER}`), `${START_MARKER}\nadded\n${END_MARKER}\n`);
+});

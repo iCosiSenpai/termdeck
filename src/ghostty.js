@@ -28,11 +28,18 @@ export function resolvePaths(env = process.env, platform = process.platform) {
 export function replaceManagedBlock(content, block) {
   const start = content.indexOf(START_MARKER);
   const end = content.indexOf(END_MARKER);
-  let base = content;
+  const managed = block.trim();
   if (start !== -1 && end !== -1 && end >= start) {
-    base = `${content.slice(0, start)}${content.slice(end + END_MARKER.length)}`;
+    // Rewritten where it already is, rather than lifted to the end of the file.
+    // A reader who moved the block is not overruled by the next update to it, and
+    // a startup file whose last lines ask to stay last keeps them — a shell rc is
+    // one place where position is not decoration.
+    const before = content.slice(0, start);
+    const after = content.slice(end + END_MARKER.length);
+    const rebuilt = `${before}${managed}${after}`;
+    return rebuilt.endsWith("\n") ? rebuilt : `${rebuilt}\n`;
   }
-  return `${base.trimEnd()}${base.trim() ? "\n\n" : ""}${block.trim()}\n`;
+  return `${content.trimEnd()}${content.trim() ? "\n\n" : ""}${managed}\n`;
 }
 
 export function removeManagedBlock(content) {
