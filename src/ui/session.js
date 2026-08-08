@@ -29,7 +29,7 @@ export function sessionGroups({ theme, palette, cursor, showCursor = true }) {
   const prompt = `${accent}❯ ${text}`;
 
   return [
-    { rank: 2, lines: [`${fg(4)}~/dev/termdeck${dim} on ${fg(5)} main${fg(3)} ✚2`] },
+    { rank: 2, lines: [`${fg(4)}~/dev/termdeck${dim} on ${fg(5)}main${fg(3)} ✚2`] },
     {
       rank: 1,
       lines: [

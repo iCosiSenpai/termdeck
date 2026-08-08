@@ -251,7 +251,7 @@ test("the live preview runs a session in the theme's own colours", () => {
 
   // A session rather than a table of the theme's own hex values: the palette is
   // judged by watching it work on the things a reader looks at all day.
-  assert.match(plain, /~\/dev\/termdeck on  main ✚2/, "a path and a dirty branch");
+  assert.match(plain, /~\/dev\/termdeck on main ✚2/, "a path and a dirty branch");
   assert.match(plain, /❯ ls/);
   assert.match(plain, /125 passing/, "a suite that passed");
   assert.match(plain, /0 failing/, "and one that could fail");
