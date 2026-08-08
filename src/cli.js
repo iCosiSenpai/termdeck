@@ -39,6 +39,7 @@ const c = {
   green: style(32),
   yellow: style(33),
   cyan: style(36),
+  red: style(31),
 };
 
 /** Colour blocks must show the theme's exact colours, or a shade when they cannot. */
@@ -442,6 +443,11 @@ export async function run(argv) {
         if (failed.length === 0) {
           const themes = items.map((item) => item.slug).join(", ");
           console.log(`${c.green}✓${c.reset} ${c.bold}${name}${c.reset} ${c.dim}· ${items.length === 1 ? themes : `${items.length} themes`} · ${items[0].profileName} profile${c.reset}`);
+        } else if (failed.length === items.length && failed.every((item) => /was not found on this machine/.test(item.reason))) {
+          // The receipt outlives the application. Saying so once, with the way to
+          // tear the receipt up, beats repeating it for every theme it recorded.
+          console.log(`${c.yellow}!${c.reset} ${c.bold}${name}${c.reset} ${c.dim}is no longer installed — ${items.length} ${items.length === 1 ? "theme" : "themes"} still on its receipt${c.reset}`);
+          console.log(`${c.dim}  Tear it up with: termdeck uninstall --target ${target}${c.reset}`);
         } else {
           for (const item of failed) console.log(`${c.red}✖${c.reset} ${name} · ${item.slug}: ${item.reason}`);
         }
