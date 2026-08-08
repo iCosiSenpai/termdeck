@@ -10,12 +10,12 @@ The Core wallpapers are original AI-assisted compositions created specifically f
 
 | Theme | Version | Asset | Artwork license |
 | --- | --- | --- | --- |
-| Nordic Aurora | 1.0.0 | `nordic-aurora.png` | MIT |
-| Cyber Circuit | 1.0.0 | `cyber-circuit.png` | MIT |
-| Tokyo Midnight | 1.0.0 | `tokyo-midnight.png` | MIT |
-| Velvet Dusk | 1.0.0 | `velvet-dusk.png` | MIT |
-| Ember Forge | 1.0.0 | `ember-forge.png` | MIT |
-| Carbon Mono | 1.0.0 | `carbon-mono.png` | MIT |
+| Nordic Aurora | 1.1.0 | `nordic-aurora.png` | MIT |
+| Cyber Circuit | 1.1.0 | `cyber-circuit.png` | MIT |
+| Tokyo Midnight | 1.1.0 | `tokyo-midnight.png` | MIT |
+| Velvet Dusk | 1.1.0 | `velvet-dusk.png` | MIT |
+| Ember Forge | 1.1.0 | `ember-forge.png` | MIT |
+| Carbon Mono | 1.1.0 | `carbon-mono.png` | MIT |
 
 Each Core wallpaper is art-directed for terminal use: 16:9 composition, a dark low-detail text field on the left, and visual focus on the right. The canonical generation briefs are recorded in [`PROMPTS.md`](PROMPTS.md).
 
@@ -23,13 +23,13 @@ Each Core wallpaper is art-directed for terminal use: 16:9 composition, a dark l
 
 Special Editions are unofficial fan works and are not covered by the project's MIT License unless their individual entry explicitly says otherwise. Third-party names, characters, marks, and source properties remain with their respective rights holders.
 
-### Resonant Rover 1.0.0
+### Resonant Rover 1.1.0
 
 `resonant-rover.png` is an original AI-assisted, unofficial fan-art composition created for Termdeck and inspired by [*Wuthering Waves*](https://wutheringwaves.kurogames.com/). It is distributed only as part of this free theme project.
 
 **Artwork terms:** Not covered by the MIT License. Do not sell it, imply official affiliation, or reuse it as a standalone commercial asset. *Wuthering Waves*, its characters, and associated marks remain the property of Kuro Games and respective rights holders. No endorsement is claimed or implied.
 
-### Chrome Moon 1.0.0
+### Chrome Moon 1.1.0
 
 `chrome-moon.png` is an original AI-assisted, unofficial fan-art composition created for Termdeck and inspired by [*Cyberpunk: Edgerunners*](https://www.cyberpunk.net/en/edgerunners). It is distributed only as part of this free theme project.
 
