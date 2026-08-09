@@ -5,7 +5,7 @@ import { writeThemeExport } from "./export-package.js";
 import { applyGhostty, detectGhostty, readState, reloadGhostty, resolvePaths, validateGhosttyConfig } from "./ghostty.js";
 import { getProfile, profiles } from "./profiles.js";
 import { dismissUpdate } from "./updates.js";
-import { createPalette, blend, crop, detectDepth, displayWidth, pad } from "./ui/ansi.js";
+import { createPalette, blend, crop, detectDepth, displayWidth, pad, stripAnsi } from "./ui/ansi.js";
 import { composeRow, windowList } from "./ui/layout.js";
 import { sessionGroups } from "./ui/session.js";
 import { readGreetingConfig, renderGreeting, repaintForTheme } from "./greeting.js";
@@ -57,22 +57,21 @@ export function filterThemes(themes, query) {
 function header(palette, width, { active, ghostty }) {
   const { bold, dim, reset, white } = palette;
   const left = `${bold}${white}TERMDECK${reset}${dim}  v${packageMetadata.version}${reset}`;
-  if (!active?.theme) {
-    const right = ghostty ? `${dim}nothing applied${reset}` : `${dim}Ghostty not installed${reset}`;
-    return composeRow(width, [
-      { column: 1, value: left },
-      { column: Math.max(1, width - displayWidth(stripStyles(right))), value: right },
-    ]);
-  }
-  const label = `${active.theme} · ${active.profile || "cozy"}`;
-  const right = `${palette.mint}●${reset} ${dim}applied${reset}  ${white}${label}${reset}`;
+  const right = active?.theme
+    ? `${palette.mint}●${reset} ${dim}applied${reset}  ${white}${active.theme} · ${active.profile || "cozy"}${reset}`
+    : ghostty
+      ? `${dim}nothing applied${reset}`
+      : `${dim}Ghostty not installed${reset}`;
+
+  // One arithmetic for both cases, because two of them disagreed by a column and
+  // the right edge landed in a different place depending on whether a theme was
+  // applied. A segment of w columns ends on the last one when it starts at
+  // width - w + 1.
   return composeRow(width, [
     { column: 1, value: left },
-    { column: Math.max(1, width - displayWidth(stripStyles(right)) + 1), value: right },
+    { column: Math.max(1, width - displayWidth(stripAnsi(right)) + 1), value: right },
   ]);
 }
-
-const stripStyles = (value) => value.replace(/\u001b\[[0-9;]*m/g, "");
 
 /** What each profile actually sets, in the units the reader will see. */
 function profileValues(profile) {
@@ -249,9 +248,10 @@ function stageWindow({ theme, palette, profile, width, rows, blink = true }) {
   const spacing = new Array(chrome.padY).fill(raw(""));
   const available = Math.max(0, rows - 2 - titleBar.length - spacing.length * 2);
 
-  // Whole groups are admitted in rank order until the next one would not fit, then
-  // the survivors are put back in the order they were written. A command whose
-  // output had to be dropped is not shown at all.
+  // Whole groups are admitted in rank order, and one too tall to fit is skipped
+  // rather than ending the search — a later, shorter group can still use the space.
+  // The survivors go back into the order they were written. A command whose output
+  // had to be dropped is not shown at all.
   const ordered = groups.map((group, index) => ({ ...group, index })).sort((left, right) => left.rank - right.rank || left.index - right.index);
   const kept = [];
   let used = 0;
@@ -512,8 +512,9 @@ export function buildFrame({ themes, themeIndex, profileIndex, active, message, 
     if (row >= 1 && row <= height) frame[row - 1] = composeRow(width, segments);
   };
 
-  set(headerRow, [{ column: margin, value: header(palette, width - margin - 1, { active, ghostty }) }]);
-  set(ruleRow, [{ column: margin, value: `${muted}${"─".repeat(Math.max(20, width - 6))}${reset}` }]);
+  const span = Math.max(20, width - 6);
+  set(headerRow, [{ column: margin, value: header(palette, span, { active, ghostty }) }]);
+  set(ruleRow, [{ column: margin, value: `${muted}${"─".repeat(span)}${reset}` }]);
 
   const catalogRows = catalogPanel({ themes, themeIndex, active, palette, width: leftWidth, height: bodyHeight, narrow, filter, filtering });
   const stageRows = theme

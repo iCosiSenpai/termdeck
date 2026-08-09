@@ -107,9 +107,9 @@ export function deltaE(one, two) {
  * How far apart two palettes are: the mean distance between the slots that carry
  * a theme's identity.
  *
- * Slot 0 is excluded. It is the terminal's black, it sits within a couple of units
- * of the background in every theme by design, and averaging it in rewards a theme
- * for nothing.
+ * Slots 0 and 8 are excluded. They are the terminal's black and its border tone,
+ * both of which sit close to the background in every theme by design, so averaging
+ * them in rewards a theme for a colour it did not choose.
  */
 export function paletteDistance(one, two) {
   const slots = one.map((_, index) => index).filter((index) => index !== 0 && index !== 8);

@@ -28,8 +28,10 @@ const HEADER = `# Termdeck greeting — generated, do not edit by hand.
 # sourced into an interactive shell, it cannot leave a variable behind.`;
 
 /**
- * Each block is one POSIX shell fragment. Nothing here interpolates a value the
- * reader supplied, so the generated script has no quoting to get wrong.
+ * Each block is one POSIX shell fragment. Only the signature interpolates
+ * anything — a theme's name, its glyphs, and its phrase — and it quotes all three,
+ * because a theme called "Kuro's Rover" would otherwise leave a greeting.sh that
+ * no shell can source.
  */
 /**
  * The one block that is the theme's rather than the deck's.
@@ -57,12 +59,21 @@ export const THEME_SIGNATURES = {
 
 const DEFAULT_SIGNATURE = { slot: 14, art: "▁▂▃▅▇▅▃▂▁", motto: "a terminal worth looking at" };
 
+/**
+ * A value as a POSIX single-quoted argument. A theme is free to be called
+ * "Kuro's Rover", and a bare apostrophe would close the quote and leave a
+ * greeting.sh that every new interactive shell fails to source.
+ */
+function quote(value) {
+  return `'${String(value).replaceAll("'", "'\\''")}'`;
+}
+
 function signatureShell(theme) {
   const signature = (theme && THEME_SIGNATURES[theme.slug]) || DEFAULT_SIGNATURE;
   const name = (theme?.name || "Termdeck").toUpperCase();
   const bright = 90 + (signature.slot - 8);
-  return `  printf '  \\033[${bright}m%s\\033[0m\\n' '${signature.art}'
-  printf '  \\033[1m%s\\033[0m  \\033[90m%s\\033[0m\\n' '${name}' '${signature.motto}'`;
+  return `  printf '  \\033[${bright}m%s\\033[0m\\n' ${quote(signature.art)}
+  printf '  \\033[1m%s\\033[0m  \\033[90m%s\\033[0m\\n' ${quote(name)} ${quote(signature.motto)}`;
 }
 
 export const GREETING_BLOCKS = {
@@ -206,8 +217,8 @@ export function writeGreetingScript({ blocks = DEFAULT_BLOCKS, theme = null, env
   const { script, config } = greetingPaths(env);
   fs.mkdirSync(path.dirname(script), { recursive: true });
   fs.writeFileSync(script, greetingScript(chosen, theme));
-  // The theme is recorded so a later regeneration keeps the signature it had,
-  // and so `apply` can tell whether the greeting is already the right one.
+  // The theme is recorded so that `termdeck greeting` can draw the signature the
+  // installed script carries when nothing has been applied to Ghostty yet.
   fs.writeFileSync(config, `${JSON.stringify({ blocks: chosen, theme: theme?.slug ?? null }, null, 2)}\n`);
   return { script, config, blocks: chosen, theme: theme?.slug ?? null };
 }

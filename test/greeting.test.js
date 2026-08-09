@@ -234,3 +234,18 @@ test("a theme with no signature of its own still gets one", () => {
   // And with no theme at all it neither throws nor prints an empty line.
   assert.match(renderGreeting({ blocks: ["signature"] }), /TERMDECK/);
 });
+
+
+test("a theme name with an apostrophe still leaves a script a shell can source", () => {
+  // The signature is the one block that interpolates anything, and a greeting.sh
+  // that no shell can parse is sourced by every new interactive shell.
+  const theme = { slug: "not-in-the-deck", name: "Kuro's Rover" };
+  const { root, remove } = sandbox();
+  const file = path.join(root, "greeting.sh");
+  fs.writeFileSync(file, greetingScript(["signature"], theme));
+
+  // sh -n parses without running: the check that matters here.
+  execFileSync("/bin/sh", ["-n", file]);
+  assert.match(renderGreeting({ blocks: ["signature"], theme }), /KURO'S ROVER/, "and the name survives whole");
+  remove();
+});

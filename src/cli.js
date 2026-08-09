@@ -209,7 +209,12 @@ async function openDeck() {
 function restateGreeting(theme) {
   const installed = readGreetingConfig();
   if (!installed) return null;
-  return writeGreetingScript({ blocks: installed.blocks, theme });
+  // Only the signature is drawn per theme. Rewriting a greeting that has no
+  // signature block produces a byte-identical file, so saying it was re-signed
+  // would be a claim about nothing.
+  const signs = (installed.blocks || []).includes("signature");
+  const written = writeGreetingScript({ blocks: installed.blocks, theme });
+  return { ...written, signs };
 }
 
 function apply(themeSlug, options) {
@@ -263,8 +268,14 @@ function apply(themeSlug, options) {
     for (const problem of merged.problems) console.log(`${c.dim}  ${problem}${c.reset}`);
   }
 
-  const greeting = restateGreeting(theme);
-  if (greeting) console.log(`${c.green}✓${c.reset} Greeting now signs itself ${c.bold}${theme.name}${c.reset}.`);
+  try {
+    const greeting = restateGreeting(theme);
+    if (greeting?.signs) console.log(`${c.green}✓${c.reset} Greeting now signs itself ${c.bold}${theme.name}${c.reset}.`);
+  } catch (error) {
+    // The configuration is written and accepted by now. A greeting that could not
+    // be rewritten is worth saying, and not worth exiting before the reload.
+    console.log(`${c.yellow}!${c.reset} The greeting was left as it was: ${error.message}`);
+  }
 
   const reload = reloadGhostty();
   if (reload.reloaded) console.log(`${c.green}✓${c.reset} Ghostty configuration reloaded.`);
@@ -478,7 +489,16 @@ export async function run(argv) {
       const installed = readGreetingConfig();
       const blocks = resolveBlocks(asked || installed?.blocks || DEFAULT_BLOCKS);
       const signature = optionValue(options, "theme", null) || readState()?.theme || installed?.theme;
-      const signedBy = signature ? getTheme(signature) : null;
+      // A slug can outlive the theme it named — a catalog shrinks between versions —
+      // and an unknown one is no reason to refuse to draw or to remove a greeting.
+      let signedBy = null;
+      if (signature) {
+        try {
+          signedBy = getTheme(signature);
+        } catch {
+          signedBy = null;
+        }
+      }
 
       if (action === "uninstall") {
         const taken = uninstallGreeting();

@@ -893,3 +893,21 @@ test("nothing is painted after the deck has closed", async () => {
   await new Promise((resolve) => { setTimeout(resolve, 250); });
   assert.equal(output.flush(), "", "the interval outlived the deck");
 });
+
+
+test("the header ends where the rule ends, whatever is applied", () => {
+  const themes = loadThemes();
+  // Two branches computed the right edge one column apart, so the status moved
+  // depending on whether a theme was applied, and both overhung the rule.
+  for (const columns of [64, 80, 100, 140, 200]) {
+    const edges = new Set();
+    for (const active of [null, { theme: "chrome-moon", profile: "presentation" }, { theme: "tokyo-midnight", profile: "cozy" }]) {
+      const frame = buildFrame({ themes, themeIndex: 0, profileIndex: 0, active, columns, rows: 30 });
+      const header = stripAnsi(frame.rows[1]).replace(/\s+$/, "");
+      const rule = stripAnsi(frame.rows[2]).replace(/\s+$/, "");
+      assert.equal(header.length, rule.length, `at ${columns} columns the header ends at ${header.length} and the rule at ${rule.length}`);
+      edges.add(header.length);
+    }
+    assert.equal(edges.size, 1, `the right edge moved with what was applied at ${columns} columns`);
+  }
+});
