@@ -77,11 +77,15 @@ function header(palette, width, { active, ghostty }) {
 function profileValues(profile) {
   const options = profile.options;
   const blur = options["background-blur"];
+  const shape = { block: "█", bar: "▏", underline: "▁", block_hollow: "▯" }[options["cursor-style"]] || "█";
   return {
     opacity: `${Math.round(Number(options["background-opacity"]) * 100)}%`,
     blur: blur === "false" || blur === false ? "—" : String(blur),
     padding: `${options["window-padding-x"]}×${options["window-padding-y"]}`,
     window: `${options["window-width"]}×${options["window-height"]}`,
+    // Drawn rather than named, and marked when it blinks: the shape is the whole
+    // difference, and it was the one difference the comparison did not carry.
+    cursor: String(options["cursor-style-blink"]) === "true" ? `${shape}∿` : shape,
   };
 }
 
@@ -101,7 +105,7 @@ function profileMatrix({ palette, profileIndex, width, compact }) {
 
   if (compact) {
     const values = profileValues(profiles[selected]);
-    const parts = [`${values.opacity} opaque`, values.blur === "—" ? "no blur" : `blur ${values.blur}`, `${values.padding} pad`, `${values.window} window`];
+    const parts = [`${values.opacity} opaque`, values.blur === "—" ? "no blur" : `blur ${values.blur}`, `${values.padding} pad`, `${values.window} window`, `${values.cursor} cursor`];
     return [`${bold}${palette.mint}${selected.toUpperCase()}${reset}${dim}  ${crop(parts.join(" · "), Math.max(10, width - selected.length - 4))}${reset}`];
   }
 
@@ -110,6 +114,7 @@ function profileMatrix({ palette, profileIndex, width, compact }) {
     { head: "blur", pick: (values) => values.blur },
     { head: "padding", pick: (values) => values.padding },
     { head: "window", pick: (values) => values.window },
+    { head: "cursor", pick: (values) => values.cursor },
   ];
   const nameWidth = Math.max(...names.map((name, index) => displayWidth(`${index + 1} ${name}`))) + 2;
   const columnWidth = Math.max(8, Math.floor((width - nameWidth - 2) / columns.length));
@@ -311,6 +316,24 @@ export function blendThemes(from, to, amount) {
 }
 
 /**
+ * A path narrowed from the middle. Cropping the end hides the filename, which is
+ * the part a reader most needs to recognise before Enter rewrites it.
+ */
+function narrowPath(value, limit) {
+  if (displayWidth(value) <= limit) return value;
+  const parts = String(value).split("/");
+  const tail = [];
+  // Keep whole segments from the end, so what is shown is a real path fragment.
+  for (let index = parts.length - 1; index > 0; index -= 1) {
+    const candidate = ["…", ...tail, parts[index]].join("/");
+    if (displayWidth(candidate) > limit) break;
+    tail.unshift(parts[index]);
+  }
+  const narrowed = ["…", ...tail].join("/");
+  return displayWidth(narrowed) <= limit ? narrowed : crop(value, limit);
+}
+
+/**
  * The right half of the deck, in reading order: what this theme is, what it looks
  * like, and how the four profiles differ.
  *
@@ -335,22 +358,25 @@ function stagePanel({ theme, palette, profile, profileIndex, width, height, comp
   const footer = [];
   if (destination) {
     footer.push(ghostty
-      ? `${dim}ENTER writes ${crop(destination, Math.max(12, width - 13))}${reset}`
-      : `${gold}ENTER writes ${crop(destination, Math.max(12, width - 39))}${reset}${dim} — unread without Ghostty${reset}`);
+      ? `${dim}ENTER writes ${narrowPath(destination, Math.max(12, width - 13))}${reset}`
+      : `${gold}ENTER writes ${narrowPath(destination, Math.max(12, width - 39))}${reset}${dim} — unread without Ghostty${reset}`);
   }
 
   // The window takes whatever the title, the comparison, and the footer leave,
-  // with a blank row between each block.
+  // with a blank row between each block. Five rows is the smallest window worth
+  // drawing — two borders and a prompt with one command under it — and below that
+  // the named swatches say more than a frame around nothing.
   const spent = title.length + matrix.length + footer.length + 3;
   const budget = Math.max(0, height - spent);
 
   let stage = [];
-  if (palette.depth >= 8 && width >= 30 && budget >= 6) stage = stageWindow({ theme, palette, profile, width: Math.min(width, 76), rows: Math.min(17, budget), blink });
+  if (palette.depth >= 8 && width >= 30 && budget >= 5) stage = stageWindow({ theme, palette, profile, width: Math.min(width, 76), rows: Math.min(17, budget), blink });
   else if (budget >= 3) stage = swatchRows(theme, palette, compact);
 
-  const rows = [...title, "", ...stage];
-  while (rows.length < height - matrix.length - footer.length - 1) rows.push("");
-  rows.push(...matrix);
+  // Blocks stay together and any slack falls at the bottom. Pushing the comparison
+  // to the last row held its position steady but opened a band of empty rows above
+  // it on a short terminal, which reads as something failing to load.
+  const rows = [...title, "", ...stage, "", ...matrix];
   if (footer.length > 0) rows.push("", ...footer);
   return rows;
 }

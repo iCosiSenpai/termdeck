@@ -14,6 +14,18 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
 
 ### Control Center
 
+- The profile comparison now carries the cursor, drawn as its shape rather than named, with the one profile that blinks marked. It was the only difference between the four that the table left out and the preview alone showed.
+- The path `ENTER` would rewrite is narrowed from the middle rather than cropped at the end, so the filename survives. Cropping the end defeated the reason for printing a path at all.
+- On a short terminal the panel's blocks stay together and the slack falls at the bottom. Pushing the comparison to the last row held its position steady but opened a band of empty rows above it, which reads as something failing to load. The live window is also drawn down to five rows now — two borders, a prompt, and one command under it — where before it gave up and fell back to swatches.
+
+### Fixed
+
+- The cross-fade could take the Control Center down and could outlive it. A filter matching nothing empties the catalog, and a fade already in flight had nowhere to land: `blendThemes` read the destination's background unconditionally, so down, `/`, and a letter no theme carries — inside the 180 ms a fade lasts — ended the session with a `TypeError`. And the interval was never cleared: `restore()` put the alternate screen back but left it running, and since closing the screen drops the frame cache, the next tick wrote the whole deck into the reader's normal buffer over whatever was there, including over the error that had just closed it. Measured at 2683 bytes after close; now zero.
+- The greeting's signature interpolated a theme's name, glyphs, and phrase into single-quoted `printf` arguments and quoted none of them. A theme called `Kuro's Rover` produced a `greeting.sh` that `sh -n` rejects — a file every new interactive shell sources.
+- `termdeck apply` rewrote the greeting between writing Ghostty's configuration and reloading it, with nothing catching a failure: an unwritable `greeting.sh` meant `✓ Applied`, `✓ Ghostty accepted what Termdeck wrote`, then exit 1 and no reload. It now reports the failure and reloads anyway. It also claimed to have re-signed greetings that carry no signature block, where the regenerated file is byte-identical.
+- `termdeck greeting uninstall` resolved a theme before dispatching, so a slug left in `state.json` by a theme a later version had dropped made the greeting unremovable.
+- The header's right edge was computed two ways a column apart, so the status moved depending on whether a theme was applied, and both overhung the rule beneath it.
+
 - **Moving through the catalog cross-fades the preview** instead of replacing it. Every colour a theme carries — background, foreground, cursor, selection, and all sixteen slots — is mixed together over 180 ms, so the stage reads as one surface changing colour rather than a screen being swapped. The catalog and the title name the selection immediately; only the stage is in motion.
   - It runs on a timer that starts when a fade begins and clears itself the moment it lands, so an open deck sitting idle wakes nothing up. The timer is unreferenced, so it can never hold the process open.
   - A blinking preview cursor was built here and taken out again: it meant a timer ticking for as long as the deck was open in order to move one character, which is not a trade a terminal should make.

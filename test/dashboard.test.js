@@ -911,3 +911,31 @@ test("the header ends where the rule ends, whatever is applied", () => {
     assert.equal(edges.size, 1, `the right edge moved with what was applied at ${columns} columns`);
   }
 });
+
+
+test("the comparison carries the cursor, which is the difference the preview alone showed", () => {
+  const themes = loadThemes();
+  const plain = stripAnsi(buildFrame({ themes, themeIndex: 0, profileIndex: 0, columns: 120, rows: 34 }).rows.join("\n"));
+
+  assert.match(plain, /PROFILE.*cursor/, "the column exists");
+  assert.match(plain, /1 cozy\s+94%\s+18\s+14×12\s+100×30\s+█/, "a block");
+  assert.match(plain, /2 focus\s+100%\s+—\s+16×14\s+96×28\s+▏/, "a bar");
+  assert.match(plain, /3 glass\s+86%\s+32\s+16×14\s+104×32\s+▯/, "a hollow block");
+  // Presentation is the one profile that blinks, and a table cannot blink.
+  assert.match(plain, /4 presentation\s+100%\s+—\s+22×18\s+120×36\s+█∿/, "and the one that blinks says so");
+});
+
+test("the file Enter would rewrite keeps its name when the path will not fit", () => {
+  const themes = loadThemes();
+  const destination = "~/Library/Application Support/com.mitchellh.ghostty/config";
+
+  const wide = stripAnsi(buildFrame({ themes, themeIndex: 0, profileIndex: 0, columns: 200, rows: 34, destination }).rows.join("\n"));
+  assert.ok(wide.includes(destination), "a wide pane shows the whole path");
+
+  // Cropping the end hid the filename, which is the part worth recognising before
+  // something rewrites it.
+  const narrow = stripAnsi(buildFrame({ themes, themeIndex: 0, profileIndex: 0, columns: 100, rows: 34, destination }).rows.join("\n"));
+  assert.equal(narrow.includes(destination), false, "a narrow pane cannot");
+  assert.match(narrow, /ENTER writes ….*\/config/, "so it keeps the end and elides the middle");
+  assert.match(narrow, /com\.mitchellh\.ghostty/, "including the directory that identifies it");
+});
