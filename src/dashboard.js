@@ -297,7 +297,7 @@ function swatchRows(theme, palette, compact) {
  * At `amount` 0 this is `from`; at 1 it is `to`.
  */
 export function blendThemes(from, to, amount) {
-  if (!from || from === to || amount >= 1) return to;
+  if (!to || !from || from === to || amount >= 1) return to ?? null;
   const mix = (one, two) => blend(one, two, amount);
   return {
     ...to,
@@ -630,15 +630,18 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
      * and taken out again: it meant a timer ticking for as long as the deck was
      * open, to move one character, which is not a trade a terminal should make.
      */
+    function stopAnimating() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      transition = null;
+    }
+
     function pump() {
       if (timer) return;
       timer = setInterval(() => {
         if (transition && now() - transition.startedAt >= TRANSITION_MS) transition = null;
         draw();
-        if (!transition) {
-          clearInterval(timer);
-          timer = null;
-        }
+        if (!transition) stopAnimating();
       }, FRAME_MS);
       timer.unref?.();
     }
@@ -673,6 +676,10 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
     function restore() {
       if (restored) return;
       restored = true;
+      // The interval goes with the alternate screen. Left running, one more tick
+      // would repaint the whole deck into the reader's normal buffer, because
+      // closing the screen dropped the cache it compares against.
+      stopAnimating();
       attempt(() => input.setRawMode(false));
       attempt(() => input.pause());
       attempt(() => screen.close());
@@ -704,6 +711,8 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
     }
 
     function draw() {
+      // A tick that arrives after the deck has closed has nothing left to paint on.
+      if (settled) return;
       try {
         const selected = visible[themeIndex];
         if (animated && shown && selected && shown !== selected && !transition) {
@@ -732,7 +741,7 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
           // While a transition runs the stage shows a theme part way between the
           // one it was showing and the one now selected. The catalog and the title
           // already name the selection: only the stage is in motion.
-          stageTheme: transition
+          stageTheme: transition && visible[themeIndex]
             ? blendThemes(transition.from, visible[themeIndex], Math.min(1, (now() - transition.startedAt) / TRANSITION_MS))
             : null,
         }).rows);

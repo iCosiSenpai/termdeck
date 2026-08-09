@@ -853,3 +853,43 @@ test("a cross-fade runs on its own timer and stops when it lands", async () => {
   plain.input.emit("keypress", "\u001b", { name: "escape" });
   await Promise.all([closed, plainClosed]);
 });
+
+
+test("a filter that matches nothing during a cross-fade is not a crash", async () => {
+  const { input, output } = fakeTerminal();
+  let rejection = null;
+  const closed = openDashboard({ input, output, animate: true }).catch((error) => { rejection = error; });
+  output.flush();
+
+  // Moving the selection starts a fade; opening the filter and typing something no
+  // theme matches empties the catalog while the fade is still looking for somewhere
+  // to land. 180ms is well inside normal typing speed.
+  input.emit("keypress", "j", { name: "j" });
+  input.emit("keypress", "/", { name: "/" });
+  for (const letter of "zzz") input.emit("keypress", letter, { name: letter });
+
+  assert.equal(rejection, null, `the deck fell over: ${rejection?.message}`);
+  assert.match(stripAnsi(output.flush()), /Nothing to preview|0 match/, "and says there is nothing to show");
+
+  input.emit("keypress", "\u001b", { name: "escape" });
+  input.emit("keypress", "\u001b", { name: "escape" });
+  await closed;
+  assert.equal(rejection, null);
+});
+
+test("nothing is painted after the deck has closed", async () => {
+  const { input, output } = fakeTerminal();
+  const closed = openDashboard({ input, output, animate: true });
+  output.flush();
+
+  // A fade in flight owns an interval. Closing drops the frame cache, so a tick
+  // that arrives afterwards would repaint the entire deck into the reader's normal
+  // buffer, over whatever was there.
+  input.emit("keypress", "j", { name: "j" });
+  input.emit("keypress", "\u001b", { name: "escape" });
+  await closed;
+  output.flush();
+
+  await new Promise((resolve) => { setTimeout(resolve, 250); });
+  assert.equal(output.flush(), "", "the interval outlived the deck");
+});
