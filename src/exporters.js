@@ -1,6 +1,6 @@
 import path from "node:path";
 import { terminalCapabilities } from "./capabilities.js";
-import { getProfile } from "./profiles.js";
+import { artworkOpacity, getProfile } from "./profiles.js";
 
 const clean = (color) => color.replace("#", "");
 const names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
@@ -21,6 +21,9 @@ function settings(options = {}) {
     cursor: values["cursor-style"] || "block",
     cursorBlink: String(values["cursor-style-blink"]) === "true",
     titlebar: values["macos-titlebar-style"] || "tabs",
+    // How much wallpaper the profile lets through, which is the loudest thing that
+    // changes between the four and used not to change at all.
+    artwork: artworkOpacity(options.theme, profile),
     columns: Math.round(number("window-width", 100)),
     lines: Math.round(number("window-height", 30)),
     wallpaperPath: options.wallpaperPath || path.posix.join("assets", path.basename(options.theme?.wallpaper || "wallpaper.png")),
@@ -65,7 +68,7 @@ export function ghostty(theme, options = {}) {
     lines.push(
       "",
       `background-image = ${config.wallpaperPath}`,
-      `background-image-opacity = ${theme.wallpaperOpacity || "0.18"}`,
+      `background-image-opacity = ${config.artwork}`,
       "background-image-fit = cover",
       "background-image-position = center",
       "background-image-repeat = false",
@@ -92,7 +95,7 @@ export function kitty(theme, options = {}) {
     "",
     `background_image ${config.wallpaperPath}`,
     "background_image_layout cscaled",
-    `background_tint ${(1 - Number(theme.wallpaperOpacity || 0.18)).toFixed(2)}`,
+    `background_tint ${(1 - config.artwork).toFixed(2)}`,
     `background_opacity ${config.opacity}`,
     `background_blur ${config.blur}`,
     "dynamic_background_opacity yes",
@@ -216,7 +219,7 @@ export function iterm2(theme, options = {}) {
     "Selection Color": itermColor(theme.selectionBackground),
     "Selected Text Color": itermColor(theme.selectionForeground || theme.foreground),
     "Background Image Location": config.wallpaperPath,
-    "Blend": Number((1 - Number(theme.wallpaperOpacity || 0.18)).toFixed(2)),
+    "Blend": Number((1 - config.artwork).toFixed(2)),
     "Transparency": Number((1 - config.opacity).toFixed(2)),
     "Blur": config.blur > 0,
     "Blur Radius": config.blur,

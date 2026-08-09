@@ -70,13 +70,13 @@ test("full exporters include wallpaper and terminal effects", () => {
   const options = { profileName: "glass", wallpaperPath: "/tmp/nordic-aurora.png" };
   const kitty = exportTheme(theme, "kitty", options);
   assert.match(kitty, /background_image \/tmp\/nordic-aurora\.png/);
-  assert.match(kitty, /background_blur 32/);
+  assert.match(kitty, new RegExp(`background_blur ${profiles.glass.options["background-blur"]}`));
 
 });
 
 test("Alacritty exports its complete native subset without fake wallpaper support", () => {
   const output = exportTheme(theme, "alacritty", { profileName: "glass" });
-  assert.match(output, /opacity = 0\.86/);
+  assert.match(output, new RegExp(`opacity = ${profiles.glass.options["background-opacity"]}`));
   assert.match(output, /blur = true/);
   assert.match(output, /\[window\.padding\]/);
   assert.doesNotMatch(output, /background_image/);

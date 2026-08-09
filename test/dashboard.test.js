@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { getTheme, loadThemes, packageMetadata } from "../src/catalog.js";
+import { profiles } from "../src/profiles.js";
+import { installGreeting } from "../src/greeting.js";
 import { blendThemes, buildFrame, exportEverywhere, filterThemes, openDashboard } from "../src/dashboard.js";
 import { displayWidth, stripAnsi } from "../src/ui/ansi.js";
 
@@ -33,10 +35,17 @@ test("dashboard renders the selected theme, profiles, and controls", () => {
   // The profile is a comparison, not four labels that look alike: every profile
   // is named with its own numbers beside it, and the selected one is marked.
   assert.match(output, /PROFILE.*opacity.*blur.*padding.*window/);
-  assert.match(output, /1 cozy\s+94%\s+18\s+14×12\s+100×30/);
-  assert.match(output, /2 focus\s+100%\s+—\s+16×14\s+96×28/);
-  assert.match(output, /▸ 3 glass\s+86%\s+32\s+16×14\s+104×32/, "the selection is marked in the row it belongs to");
-  assert.match(output, /4 presentation\s+100%\s+—\s+22×18\s+120×36/);
+  // Read from the registry, so revising a profile is not a test failure. What is
+  // asserted is that every profile is named with its own numbers beside it and the
+  // selection is marked in the row it belongs to.
+  for (const [name, profile] of Object.entries(profiles)) {
+    const options = profile.options;
+    const opacity = `${Math.round(Number(options["background-opacity"]) * 100)}%`;
+    const padding = `${options["window-padding-x"]}×${options["window-padding-y"]}`;
+    const window = `${options["window-width"]}×${options["window-height"]}`;
+    const marker = name === "glass" ? "▸ " : "";
+    assert.match(output, new RegExp(`${marker}\\d ${name}\\s+\\S+\\s+${opacity}\\s+\\S+\\s+${padding}\\s+${window}`), `${name} does not state its own numbers`);
+  }
 });
 
 test("the deck states each thing once and ends with its controls", () => {
@@ -134,8 +143,9 @@ test("dashboard has a compact layout", () => {
   // Too narrow for the comparison, so the profile collapses to the one selected
   // and states its numbers on a single line rather than being dropped.
   assert.match(output, /COZY/);
-  assert.match(output, /94% opaque/);
-  assert.match(output, /blur 18/);
+  // The first facts the compact line keeps: how much artwork, and how opaque.
+  assert.match(output, /\d+% artwork/);
+  assert.match(output, new RegExp(`${Math.round(Number(profiles.cozy.options["background-opacity"]) * 100)}% opaque`));
 });
 
 test("dashboard stays readable without colour support", () => {
@@ -147,7 +157,7 @@ test("dashboard stays readable without colour support", () => {
   // The comparison still reads without colour: the numbers carry it, and the
   // selected row is marked with a glyph rather than only a hue.
   assert.match(output, /▸ 1 cozy/);
-  assert.match(output, /94%/);
+  assert.match(output, new RegExp(`${Math.round(Number(profiles.cozy.options["background-opacity"]) * 100)}%`));
 });
 
 test("panels never overflow the terminal or overwrite the controls", () => {
@@ -170,7 +180,7 @@ test("panels never overflow the terminal or overwrite the controls", () => {
       // its numbers; only the four-way comparison is allowed to collapse.
       const plain = stripAnsi(frame.rows.join("\n"));
       assert.match(plain, /presentation|PRESENTATION/, `the selected profile vanished at ${columns}x${rows}`);
-      assert.match(plain, /100%/, `the profile stopped saying what it does at ${columns}x${rows}`);
+      assert.match(plain, /\d+% artwork|artwork/, `the profile stopped saying what it does at ${columns}x${rows}`);
     assert.match(stripAnsi(frame.rows.at(-3)), /ENTER apply/, `the key hints lost their row at ${columns}x${rows}`);
   }
 });
@@ -289,7 +299,7 @@ test("the profile shapes the live preview instead of only being described", () =
   // Padding becomes an indent that grows with the profile.
   const indent = (text) => text.split("\n").find((row) => row.includes("❯ ls")).match(/│( +)❯/)[1].length;
   assert.ok(indent(presentation) > indent(cozy), "presentation is the roomiest profile");
-  assert.ok(indent(focus) > indent(cozy), "and cozy the tightest");
+  assert.ok(indent(focus) < indent(cozy), "and focus the tightest, since distraction-free means more room for the text");
 
   // Opacity becomes the one thing it honestly can: a tab bar that sits a shade
   // above its pane, where the profile keeps one. The window rows share their
@@ -918,11 +928,11 @@ test("the comparison carries the cursor, which is the difference the preview alo
   const plain = stripAnsi(buildFrame({ themes, themeIndex: 0, profileIndex: 0, columns: 120, rows: 34 }).rows.join("\n"));
 
   assert.match(plain, /PROFILE.*cursor/, "the column exists");
-  assert.match(plain, /1 cozy\s+94%\s+18\s+14×12\s+100×30\s+█/, "a block");
-  assert.match(plain, /2 focus\s+100%\s+—\s+16×14\s+96×28\s+▏/, "a bar");
-  assert.match(plain, /3 glass\s+86%\s+32\s+16×14\s+104×32\s+▯/, "a hollow block");
+  assert.match(plain, /1 cozy\s.*█$/m, "a block");
+  assert.match(plain, /2 focus\s.*▏$/m, "a bar");
+  assert.match(plain, /3 glass\s.*▯$/m, "a hollow block");
   // Presentation is the one profile that blinks, and a table cannot blink.
-  assert.match(plain, /4 presentation\s+100%\s+—\s+22×18\s+120×36\s+█∿/, "and the one that blinks says so");
+  assert.match(plain, /4 presentation\s.*█∿$/m, "and the one that blinks says so");
 });
 
 test("the file Enter would rewrite keeps its name when the path will not fit", () => {
@@ -938,4 +948,42 @@ test("the file Enter would rewrite keeps its name when the path will not fit", (
   assert.equal(narrow.includes(destination), false, "a narrow pane cannot");
   assert.match(narrow, /ENTER writes ….*\/config/, "so it keeps the end and elides the middle");
   assert.match(narrow, /com\.mitchellh\.ghostty/, "including the directory that identifies it");
+});
+
+
+test("applying from the deck re-signs the greeting, as applying from the command line does", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "termdeck-deck-resign-"));
+  const previous = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, TERMDECK_HOME: process.env.TERMDECK_HOME, TERMDECK_GHOSTTY_CONFIG: process.env.TERMDECK_GHOSTTY_CONFIG };
+  process.env.HOME = home;
+  process.env.XDG_CONFIG_HOME = path.join(home, ".config");
+  process.env.TERMDECK_HOME = path.join(home, ".config", "termdeck");
+  process.env.TERMDECK_GHOSTTY_CONFIG = path.join(home, "ghostty.conf");
+
+  try {
+    fs.writeFileSync(path.join(home, ".zshrc"), "alias ll=ls\n");
+    const installed = installGreeting({ blocks: ["signature"], theme: getTheme("cyber-circuit"), env: process.env });
+    const before = fs.readFileSync(installed.script, "utf8");
+    assert.match(before, /CYBER CIRCUIT/);
+
+    // The deck used to apply straight through applyGhostty, so a reader who changed
+    // theme from here kept being greeted by the one before it.
+    const { input, output } = fakeTerminal();
+    const closed = openDashboard({ input, output, animate: false, ghostty: false, validate: null, reload: () => ({ reloaded: false, reason: "not here" }) });
+    const themes = loadThemes();
+    const target = themes[3];
+    for (let step = 0; step < 3; step += 1) input.emit("keypress", "j", { name: "j" });
+    input.emit("keypress", "\r", { name: "return" });
+    input.emit("keypress", "\u001b", { name: "escape" });
+    await closed;
+
+    const after = fs.readFileSync(installed.script, "utf8");
+    assert.ok(after.includes(target.name.toUpperCase()), `the greeting still signs itself ${before.match(/'([A-Z][A-Z ]+)'/)?.[1]}`);
+    assert.equal(after.includes("CYBER CIRCUIT"), false, "and no longer the theme before it");
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });

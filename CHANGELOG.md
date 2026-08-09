@@ -12,6 +12,19 @@ Termdeck and its themes follow [Semantic Versioning](https://semver.org/). Appli
   - `signature` replaces the Termdeck mark in the default set. A reader's own terminal is not an advertising surface, and `mark` is still there for anyone who wants it.
   - In the Control Center, <kbd>G</kbd> now shows the greeting as the theme being browsed would sign it, rendered once per theme rather than once for the first and wrong for the rest.
 
+### Profiles
+
+- **The four profiles now differ in the thing you actually look at.** They were separated by numbers nobody can see: focus and presentation were both fully opaque with no blur, cozy and glass were eight points of opacity apart, and all four showed *exactly the same amount of wallpaper* — a profile called "visible artwork" produced the same picture as one called "solid contrast". `background-image-opacity` was a property of the theme alone and no profile could touch it.
+  - A profile now scales the theme's own wallpaper opacity. On a theme set to 0.17, the four resolve to **48% for Glass, 20% for Cozy, 4% for Focus, and none at all for Presentation** — a wallpaper is the first thing to go when the window is on somebody else's screen.
+  - Window opacity and blur are spread to match: 72% with blur 48 for Glass against 92% with blur 20 for Cozy, and fully opaque with no blur for the two that are meant to be solid.
+  - Focus is now the tightest padding of the four at 8×6 rather than, as it was, roomier than Cozy — distraction-free means more room for what you are reading. Presentation is the most generous at 28×24.
+  - All thirty-two combinations of theme and profile were checked against Ghostty 1.3.1 with `+validate-config`.
+- The Control Center's comparison leads with the artwork percentage, resolved for the theme selected, since that is the loudest difference between the four. On a narrow terminal the compact line drops whole facts from the end rather than being cut through the middle of one.
+
+### Fixed
+
+- **Applying a theme from the Control Center left the greeting signed by the previous theme.** `termdeck apply` re-signed it; pressing Enter in the deck went straight to `applyGhostty` and never did. The re-signing now lives in one place that both call, so the deck cannot forget what the command line remembers.
+
 ### Control Center
 
 - The profile comparison now carries the cursor, drawn as its shape rather than named, with the one profile that blinks marked. It was the only difference between the four that the table left out and the preview alone showed.

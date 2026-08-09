@@ -4,6 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { loadThemes, projectRoot } from "./catalog.js";
 import { ghostty } from "./exporters.js";
+import { artworkOpacity } from "./profiles.js";
 
 export const START_MARKER = "# >>> termdeck (managed; edit with termdeck)";
 export const END_MARKER = "# <<< termdeck";
@@ -95,7 +96,7 @@ export function buildManagedBlock({ themeFile, theme, profile, profileName, font
   if (font) lines.push(`font-family = ${font}`);
   if (wallpaperFile) {
     lines.push(`background-image = ${wallpaperFile}`);
-    lines.push(`background-image-opacity = ${theme.wallpaperOpacity || "0.18"}`);
+    lines.push(`background-image-opacity = ${artworkOpacity(theme, profile)}`);
     lines.push("background-image-fit = cover");
     lines.push("background-image-position = center");
     lines.push("background-image-repeat = false");

@@ -3,12 +3,12 @@ import { loadThemes, packageMetadata, pickRandomTheme } from "./catalog.js";
 import { defaultOutput, targets } from "./exporters.js";
 import { writeThemeExport } from "./export-package.js";
 import { applyGhostty, detectGhostty, readState, reloadGhostty, resolvePaths, validateGhosttyConfig } from "./ghostty.js";
-import { getProfile, profiles } from "./profiles.js";
+import { artworkOpacity, getProfile, profiles } from "./profiles.js";
 import { dismissUpdate } from "./updates.js";
 import { createPalette, blend, crop, detectDepth, displayWidth, pad, stripAnsi } from "./ui/ansi.js";
 import { composeRow, windowList } from "./ui/layout.js";
 import { sessionGroups } from "./ui/session.js";
-import { readGreetingConfig, renderGreeting, repaintForTheme } from "./greeting.js";
+import { readGreetingConfig, renderGreeting, repaintForTheme, resignGreeting } from "./greeting.js";
 import { createScreen } from "./ui/screen.js";
 
 /**
@@ -74,7 +74,7 @@ function header(palette, width, { active, ghostty }) {
 }
 
 /** What each profile actually sets, in the units the reader will see. */
-function profileValues(profile) {
+function profileValues(profile, theme) {
   const options = profile.options;
   const blur = options["background-blur"];
   const shape = { block: "█", bar: "▏", underline: "▁", block_hollow: "▯" }[options["cursor-style"]] || "█";
@@ -86,6 +86,10 @@ function profileValues(profile) {
     // Drawn rather than named, and marked when it blinks: the shape is the whole
     // difference, and it was the one difference the comparison did not carry.
     cursor: String(options["cursor-style-blink"]) === "true" ? `${shape}∿` : shape,
+    // The loudest difference between the four, and the one they used to share: a
+    // profile scales the theme's own wallpaper opacity, so glass shows the artwork
+    // and presentation shows none of it.
+    artwork: theme ? `${Math.round(artworkOpacity(theme, profile) * 100)}%` : "—",
   };
 }
 
@@ -98,18 +102,32 @@ function profileValues(profile) {
  * which is the only question the selector exists to answer. This answers it once,
  * permanently, with the selected column standing out from the other three.
  */
-function profileMatrix({ palette, profileIndex, width, compact }) {
+function profileMatrix({ palette, profileIndex, width, compact, theme }) {
   const { bold, dim, muted, reset } = palette;
   const names = Object.keys(profiles);
   const selected = names[profileIndex];
 
   if (compact) {
-    const values = profileValues(profiles[selected]);
-    const parts = [`${values.opacity} opaque`, values.blur === "—" ? "no blur" : `blur ${values.blur}`, `${values.padding} pad`, `${values.window} window`, `${values.cursor} cursor`];
-    return [`${bold}${palette.mint}${selected.toUpperCase()}${reset}${dim}  ${crop(parts.join(" · "), Math.max(10, width - selected.length - 4))}${reset}`];
+    const values = profileValues(profiles[selected], theme);
+    // Ordered by how much each one tells a reader about what they are about to see.
+    const parts = [
+      `${values.artwork} artwork`,
+      `${values.opacity} opaque`,
+      values.blur === "—" ? "no blur" : `blur ${values.blur}`,
+      `${values.padding} pad`,
+      `${values.window} window`,
+      `${values.cursor} cursor`,
+    ];
+    // Whole facts are dropped from the end until the line fits, rather than one
+    // being cut through the middle: "blur 2…" says less than not mentioning blur.
+    const room = Math.max(10, width - selected.length - 4);
+    const shown = [...parts];
+    while (shown.length > 1 && displayWidth(shown.join(" · ")) > room) shown.pop();
+    return [`${bold}${palette.mint}${selected.toUpperCase()}${reset}${dim}  ${crop(shown.join(" · "), room)}${reset}`];
   }
 
   const columns = [
+    { head: "artwork", pick: (values) => values.artwork },
     { head: "opacity", pick: (values) => values.opacity },
     { head: "blur", pick: (values) => values.blur },
     { head: "padding", pick: (values) => values.padding },
@@ -124,7 +142,7 @@ function profileMatrix({ palette, profileIndex, width, compact }) {
     `${muted}${pad("PROFILE", nameWidth + 2)}${columns.map((column) => right(column.head, muted)).join("")}${reset}`,
     ...names.map((name, index) => {
       const isSelected = name === selected;
-      const values = profileValues(profiles[name]);
+      const values = profileValues(profiles[name], theme);
       const style = isSelected ? `${bold}${palette.mint}` : dim;
       // The label is assembled before it is styled, so the row reads as one
       // string with the escapes outside it — a terminal with no colour still
@@ -354,7 +372,7 @@ function stagePanel({ theme, palette, profile, profileIndex, width, height, comp
     title.push(`${gold}◆ SPECIAL EDITION${reset}${holder ? `  ${dim}${crop(`© ${holder}`, Math.max(8, width - 20))}${reset}` : ""}`);
   }
 
-  const matrix = profileMatrix({ palette, profileIndex, width, compact });
+  const matrix = profileMatrix({ palette, profileIndex, width, compact, theme });
   const footer = [];
   if (destination) {
     footer.push(ghostty
@@ -674,6 +692,19 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
     }
 
     /**
+     * Re-signs an installed greeting for the theme just applied. A failure here is
+     * reported by the caller's own message rather than undoing an apply that has
+     * already been written and accepted.
+     */
+    function resign(theme) {
+      try {
+        return resignGreeting(theme);
+      } catch {
+        return null;
+      }
+    }
+
+    /**
      * The greeting as the selected theme would sign it, rendered once per theme
      * and then kept. Rendering runs a shell; the signature is drawn per theme, so
      * one cached copy would salute the wrong theme for every other row.
@@ -799,6 +830,10 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
       try {
         applyGhostty({ theme, profile: getProfile(profileName), profileName, font: active?.font || null, icon: Boolean(active?.icon), validate });
         active = readState();
+        // The signature is drawn per theme, so applying from here has to re-sign the
+        // greeting exactly as the command-line apply does. It did not, and a reader
+        // who changed theme from the deck kept being greeted by the previous one.
+        resign(theme);
         // Reloading a terminal that is not installed is not worth a subprocess,
         // and reporting plain success would be a lie.
         if (!ghostty) return `! Written, but Ghostty is not installed — press X to export ${theme.name} instead`;
@@ -842,6 +877,7 @@ export function openDashboard({ input = process.stdin, output = process.stdout, 
           const theme = themes.find((candidate) => candidate.slug === entry.slug);
           if (!theme) continue;
           applyGhostty({ theme, profile: getProfile(entry.profile), profileName: entry.profile, font: entry.font, icon: Boolean(active?.icon), validate });
+          resign(theme);
         }
         const outcome = reload();
         active = readState();
