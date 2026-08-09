@@ -16,6 +16,7 @@ import {
   installGreeting,
   readGreetingConfig,
   renderGreeting,
+  resignGreeting,
   resolveBlocks,
   uninstallGreeting,
   writeGreetingScript,
@@ -198,25 +199,6 @@ async function openDeck() {
   if (outcome?.update) performUpdate(outcome.update);
 }
 
-/**
- * Rewrites the greeting so its signature is the theme now applied. The colours
- * never need this — they are ANSI indices and follow the terminal — but the
- * signature is drawn per theme, and a greeting still saluting the theme before
- * last is worse than none.
- *
- * Silent when no greeting is installed, which is the common case.
- */
-function restateGreeting(theme) {
-  const installed = readGreetingConfig();
-  if (!installed) return null;
-  // Only the signature is drawn per theme. Rewriting a greeting that has no
-  // signature block produces a byte-identical file, so saying it was re-signed
-  // would be a claim about nothing.
-  const signs = (installed.blocks || []).includes("signature");
-  const written = writeGreetingScript({ blocks: installed.blocks, theme });
-  return { ...written, signs };
-}
-
 function apply(themeSlug, options) {
   if (!themeSlug) throw new Error("A theme is required. Run \"termdeck list\" first.");
   const theme = getTheme(themeSlug);
@@ -269,7 +251,7 @@ function apply(themeSlug, options) {
   }
 
   try {
-    const greeting = restateGreeting(theme);
+    const greeting = resignGreeting(theme);
     if (greeting?.signs) console.log(`${c.green}✓${c.reset} Greeting now signs itself ${c.bold}${theme.name}${c.reset}.`);
   } catch (error) {
     // The configuration is written and accepted by now. A greeting that could not

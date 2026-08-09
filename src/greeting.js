@@ -243,6 +243,23 @@ export function renderGreeting({ blocks = DEFAULT_BLOCKS, theme = null, run = ex
  * translation rather than a copy, so it is refused by name instead of being
  * handed something that cannot run.
  */
+/**
+ * Rewrites an installed greeting so its signature is the theme now applied.
+ *
+ * Colours never need this — they are ANSI indices and follow the terminal — but the
+ * signature is drawn per theme, and a greeting still saluting the theme before last
+ * is worse than none. Returns null when no greeting is installed, and reports
+ * whether the rewrite could have changed anything: a block set with no signature in
+ * it regenerates byte for byte, so claiming it was re-signed would be a claim about
+ * nothing.
+ */
+export function resignGreeting(theme, env = process.env) {
+  const installed = readGreetingConfig(env);
+  if (!installed) return null;
+  const signs = (installed.blocks || []).includes("signature");
+  return { ...writeGreetingScript({ blocks: installed.blocks, theme, env }), signs };
+}
+
 export function shellProfile(env = process.env) {
   const shell = path.basename(env.SHELL || "");
   const home = env.HOME || "";
